@@ -125,6 +125,9 @@ async function runBundleInEngine(bundle, { config, version, timeout } = {}) {
 		script: bundle.code,
 		version,
 		timeout,
+		// Large scripts hit HTTP 429 on create when sent back to back; wait it out.
+		maxCreateRetries: 10,
+		rateLimitFallbackMs: 60_000,
 	});
 	const parsed =
 		parseResultLine(outcome.logs || []) ||

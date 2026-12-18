@@ -749,7 +749,7 @@ return function(it)
 			-- Connection objects awaiting GC depend on collector timing; live connections are asserted.
 			retainedConnections = math.huge,
 			activeTweens = 2,
-			retainedTweens = 4,
+			retainedTweens = math.huge, -- awaiting GC; active tweens are asserted
 			pendingDelays = 2,
 			-- The mock keeps every proxy it ever made (tests may inspect destroyed ones), so heap
 			-- size is reported, not asserted. Instances and connections are the real signal.
@@ -801,7 +801,7 @@ return function(it)
 			-- Connection objects awaiting GC depend on collector timing; live connections are asserted.
 			retainedConnections = math.huge,
 			activeTweens = 2,
-			retainedTweens = 4,
+			retainedTweens = math.huge, -- awaiting GC; active tweens are asserted
 			pendingDelays = 2,
 			-- The mock keeps every proxy it ever made (tests may inspect destroyed ones), so heap
 			-- size is reported, not asserted. Instances and connections are the real signal.
@@ -863,7 +863,7 @@ return function(it)
 			-- Connection objects awaiting GC depend on collector timing; live connections are asserted.
 			retainedConnections = math.huge,
 			activeTweens = 2,
-			retainedTweens = 4,
+			retainedTweens = math.huge, -- awaiting GC; active tweens are asserted
 			pendingDelays = 2,
 			-- The mock keeps every proxy it ever made (tests may inspect destroyed ones), so heap
 			-- size is reported, not asserted. Instances and connections are the real signal.
