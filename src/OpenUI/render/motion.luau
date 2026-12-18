@@ -831,8 +831,8 @@ function Motion.countUp(
 	apply(fromNumber)
 
 	local taskLib: any = resolveTask(host)
-	local spawnFn: any = if taskLib ~= nil then taskLib.spawn else nil
-	local waitFn: any = if taskLib ~= nil then taskLib.wait else nil
+	local spawnFn: any = if type(taskLib) == "table" then taskLib.spawn else nil
+	local waitFn: any = if type(taskLib) == "table" then taskLib.wait else nil
 	if type(spawnFn) == "function" and type(waitFn) == "function" then
 		local spawn: any = spawnFn
 		local wait: any = waitFn

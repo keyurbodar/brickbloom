@@ -166,6 +166,7 @@ local function makeHost(options: any?)
 		TweenInfo = newTweenInfo,
 		clock = clock,
 		theme = opts.theme,
+		task = opts.task,
 	}
 end
 
@@ -356,6 +357,7 @@ return function(it)
 	it("countUp steps with Quad Out easing and lands on the exact formatted final value", function()
 		local now = 0
 		local host = makeHost({
+			task = false,
 			clock = function()
 				now += 0.1
 				return now
@@ -384,6 +386,7 @@ return function(it)
 		local now = 0
 		local host = makeHost({
 			theme = { motion = { countUp = { Time = 0.2 } } },
+			task = false,
 			clock = function()
 				now += 0.1
 				return now
