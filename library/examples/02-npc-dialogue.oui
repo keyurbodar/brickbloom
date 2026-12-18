@@ -1,5 +1,5 @@
 root = Panel("Elder Maren", [talk], "Village elder", "🧙", "info")
-talk = Dialogue("Elder Maren", "The mist crept into the valley last night. Will you help us?", [accept, ask, leave], null)
-accept = Choice("I'll investigate the mist", @ToAssistant("Accept the mist quest"))
+talk = Dialogue("Elder Maren", "The mist crept into the valley last night. Will you help us?", [accept, ask, more], null)
+accept = Choice("I'll investigate the mist", @AcceptQuest("mist_in_the_valley"))
 ask = Choice("What caused the mist?", @ToAssistant("Ask what caused the mist"))
-leave = Choice("Not right now", @ToAssistant("Decline the quest"))
+more = Choice("Tell me more", @ToAssistant("Tell me more about the mist"))
