@@ -1,0 +1,6 @@
+root = Panel("Quest Board", [quest], "New contract from the ranger guild", "📜", "warning")
+quest = Quest("Clear the Cinder Caves", "Drive the ash slimes from the caves beneath Ember Hill.", [slimes, torch], [gold, xp], @ToAssistant("Accept Clear the Cinder Caves"))
+slimes = Objective("Defeat ash slimes", false, 0, 8)
+torch = Objective("Light the three signal torches", true)
+gold = Reward("🪙", 120, "Coins")
+xp = Reward("⭐", 75, "XP")

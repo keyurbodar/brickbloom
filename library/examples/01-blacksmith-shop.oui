@@ -1,0 +1,5 @@
+root = Panel("Ironforge Arms", [shop], "Quality steel for every adventurer", "⚔️", "neutral")
+shop = Shop("Swords under 100 coins", [blade, sabre, greatsword], 245, "coins")
+blade = ItemTile("Iron Shortsword", 35, "coins", "common", null, "⚔️", @ToAssistant("Buy Iron Shortsword"), false, 4)
+sabre = ItemTile("Gilded Sabre", 68, "coins", "rare", null, "⚔️", @ToAssistant("Buy Gilded Sabre"), false, 2)
+greatsword = ItemTile("Embersteel Greatsword", 95, "coins", "epic", null, "⚔️", @ToAssistant("Buy Embersteel Greatsword"), false, 1)

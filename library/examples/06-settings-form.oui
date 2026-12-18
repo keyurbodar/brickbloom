@@ -1,0 +1,11 @@
+$music = true
+$sfx = true
+$shake = false
+$sensitivity = 45
+root = Panel("Settings", [form], "Audio and controls", "⚙️", "neutral")
+form = Form("settings", [music, sfx, shake, sens, save], @ToAssistant("Save settings"))
+music = Toggle("music", "Music", $music)
+sfx = Toggle("sfx", "Sound effects", $sfx)
+shake = Toggle("shake", "Screen shake", $shake)
+sens = Slider("sensitivity", 10, 100, 5, $sensitivity)
+save = Button("Save Changes", @ToAssistant("Save settings"), "primary")

@@ -1,0 +1,6 @@
+root = Panel("Trade Request", [summary, confirm], "From AshenFox", "🤝", "warning")
+summary = Card("Trade Offer", [give, get, note])
+give = ItemTile("Iron Shortsword", null, null, "common", null, "⚔️")
+get = ItemTile("Gilded Sabre", null, null, "rare", null, "⚔️")
+note = Text("AshenFox offers a Gilded Sabre for your Iron Shortsword.")
+confirm = Confirm("Accept trade?", "This swap is final and both items transfer immediately.", @ToAssistant("Accept trade from AshenFox"), @ToAssistant("Decline trade from AshenFox"))

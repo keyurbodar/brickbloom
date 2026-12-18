@@ -1,0 +1,8 @@
+root = Panel("Top Heroes", [board, rankNote], "Weekly arena standings", "🏆", "epic")
+board = Leaderboard([r1, r2, r3, r4, r5], "Weekly Arena")
+r1 = {rank: 1, name: "NovaBlade", score: 12840, icon: "🥇"}
+r2 = {rank: 2, name: "AshenFox", score: 11720, icon: "🥈"}
+r3 = {rank: 3, name: "MossKnight", score: 10990, icon: "🥉"}
+r4 = {rank: 4, name: "PixelPyre", score: 9870}
+r5 = {rank: 5, name: "LunaForge", score: 9410}
+rankNote = Tag("You are rank 12", null, "info")

@@ -1,0 +1,5 @@
+root = Panel("Damage Report", [chart, best], "Last match · Crystal Cavern", "📊", "info")
+chart = BarChart(["NovaBlade", "AshenFox", "MossKnight", "PixelPyre"], [dealt, taken], "Damage dealt vs taken")
+dealt = Series("Damage dealt", [18420, 15230, 12880, 9470])
+taken = Series("Damage taken", [9120, 11340, 14660, 12100])
+best = Callout("NovaBlade led the match with 18,420 damage dealt.", "success", "Top damage")

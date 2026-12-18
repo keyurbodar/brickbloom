@@ -1,0 +1,7 @@
+root = Panel("Team Vote", [question, options, status], "Match starts in 20s", "🗳️", "info")
+question = Title("Pick the next map", "2 of 5 players voted")
+options = Stack([voteA, voteB, voteC], "column")
+voteA = Button("Vote: Crystal Cavern", @ToAssistant("Vote for Crystal Cavern"), "secondary")
+voteB = Button("Vote: Skybridge", @ToAssistant("Vote for Skybridge"), "secondary")
+voteC = Button("Vote: Ember Keep", @ToAssistant("Vote for Ember Keep"), "secondary")
+status = Callout("Your team needs 2 more votes to decide.", "warning", "Voting open")
