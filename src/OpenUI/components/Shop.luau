@@ -6,6 +6,7 @@ local V = require("../render/vnode")
 local P = require("./primitives")
 local Layout = require("./layout")
 local TextUtil = require("./text-util")
+local ItemTile = require("./ItemTile")
 
 local CURRENCY_GLYPHS: { [string]: string } = {
 	coins = "🪙",
@@ -67,8 +68,9 @@ local function component(props: any, ctx: any): any
 	local titleNode = P.text(theme, {
 		name = "ShopTitle",
 		text = title,
+		-- A section heading under the Panel's title, not a second page title.
 		role = "display",
-		size = if Layout.isNarrow(ctx) then "xl" else "xxl",
+		size = "lg",
 		color = theme.color.text,
 	})
 	local titleStack = P.stack(theme, {
@@ -86,7 +88,10 @@ local function component(props: any, ctx: any): any
 			headerChildren,
 			P.badge(theme, {
 				name = "BalancePill",
-				text = priceLabel(props.balance, currency),
+				text = if currencyGlyph(currency) == "R$"
+					then priceLabel(props.balance, currency)
+					else formatNumber(props.balance),
+				glyph = if currencyGlyph(currency) == "R$" then nil else currencyGlyph(currency),
 				tone = currencyTone(currency),
 				zIndex = 3,
 			})
@@ -117,7 +122,7 @@ local function component(props: any, ctx: any): any
 	local tileScope = Layout.scopeWithWidth(ctx, tileWidth)
 	tileScope.currency = currency
 	local items = ctx.renderList(rawItems, tileScope)
-	local tileHeight = theme.space.xl * 12 + theme.space.lg * 2 + (if touch then theme.space.md else 0)
+	local tileHeight = ItemTile.heightFor(theme, touch)
 	local gridProps: { [string]: any } = {
 		Name = "ItemGrid",
 		BackgroundTransparency = 1,

@@ -158,7 +158,8 @@ return function(it)
 		T.ok(hasText(node, "LEGENDARY"), "rarity label")
 		T.ok(hasText(node, "Comet Blade"), "item name")
 		T.ok(hasText(node, "R$ 1,450"), "robux price")
-		T.ok(hasText(node, "x3 left"), "stock tag")
+		T.ok(hasText(node, "3 left"), "stock note beside the price")
+		T.ok(findNamed(node, "TextLabel", "StockNote") ~= nil, "stock is a note, not a badge")
 		T.ok(findNamed(node, "TextLabel", "ItemGlyph") ~= nil, "emoji icon shown")
 
 		for _, rarity in { "common", "rare", "epic", "mythic" } do
@@ -188,10 +189,10 @@ return function(it)
 
 		local coinItem =
 			ItemTile.component({ name = "Coins", price = 250, currency = "coins", icon = "x" }, makeCtx())
-		T.ok(hasText(coinItem, "🪙 250"), "coins glyph")
+		T.ok(hasText(coinItem, "🪙") and hasText(coinItem, "250"), "coin glyph beside the amount")
 		local gemItem =
 			ItemTile.component({ name = "Gems", price = 40, currency = "gems", icon = "x" }, makeCtx())
-		T.ok(hasText(gemItem, "💎 40"), "gems glyph")
+		T.ok(hasText(gemItem, "💎") and hasText(gemItem, "40"), "gems glyph")
 	end)
 
 	it("ItemTile Buy fires trigger with the action", function()
@@ -283,7 +284,7 @@ return function(it)
 		T.eq(phoneColumns, 2, "2 columns at 390px")
 		T.ok(phoneScope ~= nil and phoneScope.currency == "coins", "shop passes currency to tiles")
 		T.ok(hasText(phone, "Ironforge Arms"), "shop title")
-		T.ok(hasText(phone, "🪙 245"), "balance pill")
+		T.ok(hasText(phone, "🪙") and hasText(phone, "245"), "balance pill")
 
 		-- Desktop answers live in a ~360-440px side sheet: still two tiles per row.
 		local desktop, desktopColumns, _, desktopScope = shopAt(1280)

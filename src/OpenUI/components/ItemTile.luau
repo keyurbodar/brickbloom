@@ -53,8 +53,30 @@ local function isAssetId(value: any): boolean
 	return type(value) == "string" and string.match(value, "^rbxassetid://%d+") ~= nil
 end
 
+local NAME_LINES = 2
+
+local function iconSide(theme: any, touch: boolean): number
+	return theme.space.xl * 4 + (if touch then theme.space.sm else 0)
+end
+
+local function lineHeight(size: number): number
+	return math.ceil(size * 1.25)
+end
+
+-- Fixed tile height, so every tile in a shop row lines up: icon, rarity badge,
+-- a two-line name, the price row and the Buy button, with the button pinned to
+-- the bottom when a name is short.
+local function heightFor(theme: any, touch: boolean): number
+	local badge = theme.text.sm + theme.space.sm * 2
+	local name = lineHeight(theme.text.md) * NAME_LINES
+	local price = lineHeight(theme.text.md)
+	local button = if touch then 48 else 44
+	local gaps = theme.space.sm * 4
+	return theme.space.md * 2 + iconSide(theme, touch) + badge + name + price + button + gaps
+end
+
 local function buildIconSlot(theme: any, props: any, tone: any, touch: boolean): any
-	local side = theme.space.xl * 4 + (if touch then theme.space.sm else 0)
+	local side = iconSide(theme, touch)
 	local image = if type(props.image) == "string" then props.image else nil
 	local icon = if type(props.icon) == "string" then props.icon else nil
 	local content: any
@@ -151,39 +173,77 @@ local function component(props: any, ctx: any): any
 		stock = TextUtil.finiteNumber(props.stock)
 	end
 
-	local priceNode: any = nil
+	local priceChildren: { any } = {}
 	if not Js.isNullish(props.price) then
-		priceNode = P.text(theme, {
-			name = "ItemPrice",
-			text = priceLabel(props.price, currency),
-			role = "display",
-			size = "md",
-			color = P.ink(theme, theme.tone.coins, nil, true),
-			layoutSize = UDim2.new(1, 0, 0, 0),
-			zIndex = 3,
-		})
-	end
-
-	local badges: { any } = {
-		P.badge(theme, {
-			name = "RarityBadge",
-			text = string.upper(rarity),
-			tone = rarity,
-			zIndex = 3,
-		}),
-	}
-	if stock ~= nil then
-		local stockText = if stock <= 0 then "Sold out" else "x" .. tostring(math.floor(stock)) .. " left"
+		local priceInk = P.ink(theme, theme.tone.coins, nil, true)
+		local glyph = currencyGlyph(currency)
+		if glyph ~= "R$" then
+			-- The coin is its own fixed square so the digits never clip, however
+			-- the font measures emoji.
+			table.insert(
+				priceChildren,
+				P.icon(theme, {
+					name = "PriceGlyph",
+					glyph = glyph,
+					size = theme.text.md,
+					color = priceInk,
+					zIndex = 3,
+					animated = false,
+				})
+			)
+		end
 		table.insert(
-			badges,
-			P.badge(theme, {
-				name = "StockBadge",
-				text = stockText,
-				tone = if stock <= 3 then "warning" else "neutral",
+			priceChildren,
+			P.text(theme, {
+				name = "ItemPrice",
+				text = if glyph == "R$" then priceLabel(props.price, currency) else formatNumber(props.price),
+				role = "display",
+				size = "md",
+				color = priceInk,
+				layoutSize = UDim2.new(0, 0, 0, 0),
+				automaticSize = Enum.AutomaticSize.XY,
+				wrap = false,
 				zIndex = 3,
 			})
 		)
 	end
+	if stock ~= nil then
+		-- Stock reads as a quiet note beside the price; low stock warms up.
+		local stockTone = if stock <= 3 then theme.tone.warning else nil
+		table.insert(
+			priceChildren,
+			P.text(theme, {
+				name = "StockNote",
+				text = if stock <= 0 then "Sold out" else tostring(math.floor(stock)) .. " left",
+				role = "heading",
+				size = "xs",
+				color = if stockTone ~= nil
+					then P.ink(theme, stockTone, theme.color.surface, true)
+					else theme.color.textMuted,
+				layoutSize = UDim2.new(0, 0, 0, 0),
+				automaticSize = Enum.AutomaticSize.XY,
+				wrap = false,
+				zIndex = 3,
+			})
+		)
+	end
+	local priceRow: any = nil
+	if #priceChildren > 0 then
+		priceRow = P.stack(theme, {
+			name = "PriceRow",
+			direction = "horizontal",
+			gap = theme.space.xs,
+			align = "center",
+			animated = false,
+		}, priceChildren)
+	end
+
+	local rarityBadge = P.badge(theme, {
+		name = "RarityBadge",
+		text = string.upper(rarity),
+		tone = rarity,
+		zIndex = 3,
+	})
 
 	local action = props.action
 	if action == Js.null then
@@ -221,6 +281,19 @@ local function component(props: any, ctx: any): any
 		})
 	end
 
+	local nameNode = P.text(theme, {
+		name = "ItemName",
+		text = name,
+		role = "display",
+		size = "md",
+		color = theme.color.text,
+		layoutSize = UDim2.new(1, 0, 0, lineHeight(theme.text.md) * NAME_LINES),
+		automaticSize = Enum.AutomaticSize.None,
+		zIndex = 3,
+	})
+	nameNode.props.TextYAlignment = Enum.TextYAlignment.Top
+	nameNode.props.TextTruncate = Enum.TextTruncate.AtEnd
+
 	local content: { any } = {
 		P.stack(theme, {
 			name = "IconRow",
@@ -229,26 +302,22 @@ local function component(props: any, ctx: any): any
 			gap = theme.space.xs,
 			animated = false,
 		}, buildIconSlot(theme, props, tone, touch)),
-		P.stack(theme, {
-			name = "BadgeRow",
-			direction = "horizontal",
-			gap = theme.space.xs,
-			align = "center",
-			wrap = true,
-			animated = false,
-		}, badges),
-		P.text(theme, {
-			name = "ItemName",
-			text = name,
-			role = "display",
-			size = "lg",
-			color = theme.color.text,
-			zIndex = 3,
-		}),
+		rarityBadge,
+		nameNode,
 	}
-	if priceNode ~= nil then
-		table.insert(content, priceNode)
+	if priceRow ~= nil then
+		table.insert(content, priceRow)
 	end
+	-- Takes up the slack so the button sits on the tile's bottom edge.
+	table.insert(
+		content,
+		V.h("Frame", {
+			Name = "Spacer",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 0),
+		}, { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) })
+	)
 	table.insert(content, actionNode)
 
 	return P.panel(
@@ -262,17 +331,23 @@ local function component(props: any, ctx: any): any
 			padding = theme.space.md,
 			gradient = gradient,
 			zIndex = 1,
+			-- A grid cell overrides this; alone, the tile keeps its full height.
+			size = UDim2.new(1, 0, 0, heightFor(theme, touch)),
+			automaticSize = Enum.AutomaticSize.None,
 		},
 		P.stack(theme, {
 			name = "ItemTileContent",
 			direction = "vertical",
 			gap = theme.space.sm,
+			size = UDim2.fromScale(1, 1),
+			automaticSize = Enum.AutomaticSize.None,
 			animated = false,
 		}, content)
 	)
 end
 
 return {
+	heightFor = heightFor,
 	name = "ItemTile",
 	description = "Shop or inventory item tile with name, price, rarity colour, icon or image, and buy action.",
 	props = {

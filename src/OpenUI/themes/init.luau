@@ -87,6 +87,44 @@ Themes.fantasy = fantasy
 Themes.scifi = scifi
 Themes.cartoon = cartoon
 
+-- Loads a theme's fonts before the first answer renders. Labels laid out before
+-- their font arrives are measured with a fallback font and keep that size, so
+-- auto-sized badges and prices clip ("COMMO"). Yields; call it in task.spawn at
+-- startup and after switching themes. Returns how many font faces loaded.
+function Themes.preloadFonts(theme: Theme, textService: any?): number
+	local service = textService
+	if service == nil then
+		local ok, found = pcall(function()
+			return (game :: any):GetService("TextService")
+		end)
+		if not ok then
+			return 0
+		end
+		service = found
+	end
+	local seen: { [string]: boolean } = {}
+	local loaded = 0
+	for _, face in (theme :: any).font or {} do
+		local key = tostring(face)
+		if not seen[key] then
+			seen[key] = true
+			local ok = pcall(function()
+				local params = Instance.new("GetTextBoundsParams")
+				-- Emoji come from a separate fallback font; measure a few so it loads too.
+				params.Text = "Aa0 🪙💎⭐⚔️"
+				params.Size = 16
+				params.Font = face
+				params.Width = 1000
+				service:GetTextBoundsAsync(params)
+			end)
+			if ok then
+				loaded += 1
+			end
+		end
+	end
+	return loaded
+end
+
 --------------------------------------------------------------------------------
 -- Deriving a theme from an existing game GUI
 --------------------------------------------------------------------------------

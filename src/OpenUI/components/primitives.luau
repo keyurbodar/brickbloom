@@ -93,6 +93,7 @@ type ButtonProps = {
 type BadgeProps = {
 	name: string?,
 	text: string?,
+	glyph: string?,
 	tone: string?,
 	zIndex: number?,
 	layoutOrder: number?,
@@ -578,6 +579,34 @@ function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
 	local maxWidth = options.maxWidth or BADGE_MAX_WIDTH
 	local labelMax = math.max(theme.space.xl, maxWidth - theme.space.md * 2)
 
+	local labelNode = V.h("TextLabel", labelProps, {
+		V.h("UISizeConstraint", { MaxSize = Vector2.new(labelMax, math.huge) }),
+	})
+	local content: { any } = { labelNode }
+	-- An emoji lead (a currency coin) sits in its own fixed square, so its width
+	-- never depends on how the label's font measures emoji.
+	if type(options.glyph) == "string" and options.glyph ~= "" then
+		labelProps.LayoutOrder = 2
+		content = {
+			V.h("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, theme.space.xs),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			P.icon(theme, {
+				name = "Glyph",
+				glyph = options.glyph,
+				size = theme.text.sm,
+				color = tone.text,
+				layoutOrder = 1,
+				zIndex = labelProps.ZIndex,
+				animated = false,
+			}),
+			labelNode,
+		}
+	end
+
 	return V.h("Frame", rootProps, {
 		V.h("UISizeConstraint", { MaxSize = Vector2.new(maxWidth, math.huge) }),
 		V.h("UICorner", { CornerRadius = UDim.new(0, theme.radius.pill) }),
@@ -592,9 +621,7 @@ function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
 			PaddingTop = UDim.new(0, theme.space.sm),
 			PaddingBottom = UDim.new(0, theme.space.sm),
 		}),
-		V.h("TextLabel", labelProps, {
-			V.h("UISizeConstraint", { MaxSize = Vector2.new(labelMax, math.huge) }),
-		}),
+		content,
 	})
 end
 

@@ -44,6 +44,15 @@ end
 local currentThemeName = THEME_ORDER[themeIndex]
 local currentTheme = getTheme(currentThemeName)
 
+-- Load every theme's fonts up front so the first answer measures text with the
+-- real font, not a fallback (which leaves badges and prices clipped).
+task.spawn(function()
+	Themes.preloadFonts(currentTheme)
+	for _, name in THEME_ORDER do
+		Themes.preloadFonts(getTheme(name))
+	end
+end)
+
 local function themeColor(theme: any, key: string, fallback: Color3): Color3
 	local colors = if type(theme) == "table" then theme.color else nil
 	local value = if type(colors) == "table" then colors[key] else nil

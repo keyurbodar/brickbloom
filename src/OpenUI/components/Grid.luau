@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local ItemTile = require("./ItemTile")
 local TextUtil = require("./text-util")
 
 local CHILD_COMPONENTS = {
@@ -104,6 +105,16 @@ local function component(props: any, ctx: any): any
 	local gap = theme.space.sm
 	local usableWidth = math.max(120, width - theme.space.lg * 2)
 	local cellHeight = math.clamp(math.floor(usableWidth / columns * 0.8), 96, 168)
+	-- ItemTiles need their full height or the Buy button falls out of the cell.
+	if type(props.children) == "table" then
+		for _, child in props.children do
+			if type(child) == "table" and child.typeName == "ItemTile" then
+				local touch = ctx.platform ~= nil and ctx.platform.touch == true
+				cellHeight = math.max(cellHeight, ItemTile.heightFor(theme, touch))
+				break
+			end
+		end
+	end
 	local children = ctx.renderList(props.children, ctx.scope)
 
 	local propsHost: { [string]: any } = {
