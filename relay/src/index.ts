@@ -6,6 +6,7 @@ import {
   type Env,
 } from "./answer-session";
 import { RateLimiter } from "./rate-limiter";
+import { validateGame, type GameInfo } from "./game-prompt";
 
 export { AnswerSession, RateLimiter };
 
@@ -67,13 +68,23 @@ app.use("/v1/*", async (c, next) => {
 });
 
 app.post("/v1/answers", async (c) => {
-  let payload: { messages?: unknown; playerId?: unknown; serverId?: unknown };
+  let payload: {
+    messages?: unknown;
+    playerId?: unknown;
+    serverId?: unknown;
+    game?: unknown;
+  };
   try {
     const raw = (await c.req.json()) as unknown;
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
       return c.json({ error: "invalid json" }, 400);
     }
-    payload = raw as { messages?: unknown; playerId?: unknown; serverId?: unknown };
+    payload = raw as {
+      messages?: unknown;
+      playerId?: unknown;
+      serverId?: unknown;
+      game?: unknown;
+    };
   } catch {
     return c.json({ error: "invalid json" }, 400);
   }
@@ -107,6 +118,12 @@ app.post("/v1/answers", async (c) => {
   ) {
     return c.json({ error: "prompt too long" }, 413);
   }
+
+  const gameValidation = validateGame(payload.game);
+  if (!gameValidation.ok) {
+    return c.json({ error: gameValidation.error }, gameValidation.status);
+  }
+  const game: GameInfo | undefined = gameValidation.game;
 
   const { playerId, serverId } = payload;
   if (
@@ -146,7 +163,7 @@ app.post("/v1/answers", async (c) => {
   const startResponse = await stub.fetch("https://answer-session/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, game }),
   });
   if (!startResponse.ok) {
     return c.json({ error: "failed to start answer" }, 502);

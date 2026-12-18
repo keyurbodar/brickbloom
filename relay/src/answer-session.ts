@@ -1,6 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { RateLimiter } from "./rate-limiter";
 import { SYSTEM_PROMPT } from "./system-prompt.generated";
+import {
+  assembleSystemPrompt,
+  validateGame,
+  type GameInfo,
+} from "./game-prompt";
 
 export interface Env {
   ANSWER_SESSION: DurableObjectNamespace<AnswerSession>;
@@ -209,9 +214,9 @@ export class AnswerSession extends DurableObject<Env> {
     }
     this.ensureSchema();
 
-    let payload: { messages?: unknown };
+    let payload: { messages?: unknown; game?: unknown };
     try {
-      payload = (await request.json()) as { messages?: unknown };
+      payload = (await request.json()) as { messages?: unknown; game?: unknown };
     } catch {
       return Response.json({ error: "invalid json" }, { status: 400 });
     }
@@ -245,19 +250,29 @@ export class AnswerSession extends DurableObject<Env> {
       return Response.json({ error: "prompt too long" }, { status: 413 });
     }
 
+    const gameValidation = validateGame(payload.game);
+    if (!gameValidation.ok) {
+      return Response.json(
+        { error: gameValidation.error },
+        { status: gameValidation.status },
+      );
+    }
+    const game: GameInfo | undefined = gameValidation.game;
+
     if (this.getMeta("status")) {
       return Response.json({ ok: true, alreadyStarted: true });
     }
 
     this.setMeta("status", "running");
     this.setMeta("messages", JSON.stringify(messages));
+    if (game) this.setMeta("game", JSON.stringify(game));
     this.setMeta("session_id", crypto.randomUUID());
     await this.ctx.storage.setAlarm(Date.now() + CREATION_CLEANUP_MS);
 
     // Generation runs inside the DO, independently of any client connection.
     // waitUntil keeps the DO alive until the promise settles (or 15 minutes).
     this.ctx.waitUntil(
-      this.run(messages as ChatMessage[]).catch(async (error: unknown) => {
+      this.run(messages as ChatMessage[], game).catch(async (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         console.error("[answer] unexpected generation failure", message);
         await this.finishError(message);
@@ -267,7 +282,10 @@ export class AnswerSession extends DurableObject<Env> {
     return Response.json({ ok: true });
   }
 
-  private async run(messages: ChatMessage[]): Promise<void> {
+  private async run(
+    messages: ChatMessage[],
+    game: GameInfo | undefined,
+  ): Promise<void> {
     const apiKey = this.env.LLM_API_KEY;
     if (!apiKey) {
       await this.finishError("LLM_API_KEY is not configured");
@@ -278,8 +296,9 @@ export class AnswerSession extends DurableObject<Env> {
     const endpoint = `${baseUrl}/chat/completions`;
     const models = parseModels(this.env.LLM_MODELS);
     const sessionId = this.getMeta("session_id") || crypto.randomUUID();
+    const systemPrompt = assembleSystemPrompt(SYSTEM_PROMPT, game);
     const chatMessages: ChatMessage[] = [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       ...messages,
     ];
     const failures: string[] = [];
