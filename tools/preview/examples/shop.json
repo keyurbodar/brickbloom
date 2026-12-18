@@ -1,0 +1,579 @@
+{
+  "viewport": [960, 600],
+  "root": {
+    "ClassName": "ScreenGui",
+    "Name": "ShopScreen",
+    "AbsolutePosition": [0, 0],
+    "AbsoluteSize": [960, 600],
+    "props": { "ZIndex": 1 },
+    "children": [
+      {
+        "ClassName": "Frame",
+        "Name": "Backdrop",
+        "AbsolutePosition": [0, 0],
+        "AbsoluteSize": [960, 600],
+        "props": { "BackgroundColor3": [22, 22, 48], "BorderSizePixel": 0, "ZIndex": 1 },
+        "children": [
+          {
+            "ClassName": "UIGradient",
+            "Name": "BackdropGradient",
+            "props": {
+              "Color": [[0, [38, 24, 78]], [0.55, [20, 22, 54]], [1, [10, 12, 28]]],
+              "Rotation": 0
+            }
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Glow",
+            "AbsolutePosition": [690, -120],
+            "AbsoluteSize": [420, 420],
+            "props": {
+              "BackgroundColor3": [120, 84, 220],
+              "BackgroundTransparency": 0.82,
+              "BorderSizePixel": 0,
+              "ZIndex": 1
+            },
+            "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [1, 0] } }]
+          }
+        ]
+      },
+      {
+        "ClassName": "Frame",
+        "Name": "ShopPanel",
+        "AbsolutePosition": [100, 36],
+        "AbsoluteSize": [760, 528],
+        "props": {
+          "BackgroundColor3": [26, 29, 48],
+          "BackgroundTransparency": 0.06,
+          "BorderSizePixel": 0,
+          "ClipsDescendants": true,
+          "ZIndex": 2
+        },
+        "children": [
+          { "ClassName": "UICorner", "props": { "CornerRadius": [0, 28] } },
+          {
+            "ClassName": "UIStroke",
+            "props": { "Color": [118, 128, 196], "Thickness": 1.5, "Transparency": 0.35, "ApplyStrokeMode": "Border" }
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "Title",
+            "AbsolutePosition": [136, 56],
+            "AbsoluteSize": [420, 42],
+            "props": {
+              "Text": "STARLIGHT SHOP",
+              "TextColor3": [255, 255, 255],
+              "TextSize": 34,
+              "TextXAlignment": "Left",
+              "TextYAlignment": "Center",
+              "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+              "ZIndex": 2
+            },
+            "children": []
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "Subtitle",
+            "AbsolutePosition": [136, 96],
+            "AbsoluteSize": [420, 24],
+            "props": {
+              "Text": "Limited-time cosmic gear",
+              "TextColor3": [164, 174, 210],
+              "TextSize": 15,
+              "TextXAlignment": "Left",
+              "TextYAlignment": "Center",
+              "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 400, "Style": "Normal" },
+              "ZIndex": 2
+            },
+            "children": []
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "BalancePill",
+            "AbsolutePosition": [694, 60],
+            "AbsoluteSize": [130, 38],
+            "props": {
+              "BackgroundColor3": [44, 48, 78],
+              "BorderSizePixel": 0,
+              "ZIndex": 2
+            },
+            "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [0, 19] } }]
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "BalanceText",
+            "AbsolutePosition": [694, 60],
+            "AbsoluteSize": [130, 38],
+            "props": {
+              "Text": "R$ 2,400",
+              "TextColor3": [255, 214, 102],
+              "TextSize": 16,
+              "TextXAlignment": "Center",
+              "TextYAlignment": "Center",
+              "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 700, "Style": "Normal" },
+              "ZIndex": 3
+            },
+            "children": []
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Divider",
+            "AbsolutePosition": [136, 132],
+            "AbsoluteSize": [688, 1],
+            "props": {
+              "BackgroundColor3": [104, 114, 170],
+              "BackgroundTransparency": 0.55,
+              "BorderSizePixel": 0,
+              "ZIndex": 2
+            },
+            "children": []
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "ItemTile_CometBlade",
+            "AbsolutePosition": [136, 158],
+            "AbsoluteSize": [212, 372],
+            "props": {
+              "BackgroundColor3": [38, 42, 72],
+              "BorderSizePixel": 0,
+              "ClipsDescendants": true,
+              "ZIndex": 2
+            },
+            "children": [
+              {
+                "ClassName": "UICorner",
+                "props": { "CornerRadius": [0, 18] }
+              },
+              {
+                "ClassName": "UIStroke",
+                "props": { "Color": [255, 196, 61], "Thickness": 2, "Transparency": 0.25, "ApplyStrokeMode": "Border" }
+              },
+              {
+                "ClassName": "UIGradient",
+                "props": {
+                  "Color": [[0, [50, 46, 94]], [1, [28, 31, 54]]],
+                  "Rotation": 90
+                }
+              },
+              {
+                "ClassName": "ImageLabel",
+                "Name": "ItemIcon",
+                "AbsolutePosition": [162, 184],
+                "AbsoluteSize": [160, 150],
+                "props": {
+                  "Image": "rbxassetid://18374629105",
+                  "ImageColor3": [255, 214, 140],
+                  "BackgroundColor3": [22, 24, 42],
+                  "BorderSizePixel": 0,
+                  "ClipsDescendants": true,
+                  "ZIndex": 3
+                },
+                "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [0, 14] } }]
+              },
+              {
+                "ClassName": "Frame",
+                "Name": "RarityPill",
+                "AbsolutePosition": [162, 344],
+                "AbsoluteSize": [96, 24],
+                "props": {
+                  "BackgroundColor3": [255, 196, 61],
+                  "BackgroundTransparency": 0.84,
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+                  {
+                    "ClassName": "UIStroke",
+                    "props": { "Color": [255, 196, 61], "Thickness": 1, "Transparency": 0.45, "ApplyStrokeMode": "Border" }
+                  }
+                ]
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Rarity",
+                "AbsolutePosition": [162, 344],
+                "AbsoluteSize": [96, 24],
+                "props": {
+                  "Text": "LEGENDARY",
+                  "TextColor3": [255, 220, 128],
+                  "TextSize": 10,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 4
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemName",
+                "AbsolutePosition": [162, 374],
+                "AbsoluteSize": [160, 30],
+                "props": {
+                  "Text": "Comet Blade",
+                  "TextColor3": [255, 255, 255],
+                  "TextSize": 22,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 700, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemDesc",
+                "AbsolutePosition": [162, 404],
+                "AbsoluteSize": [160, 34],
+                "props": {
+                  "Text": "Forged from a falling star.",
+                  "TextColor3": [166, 174, 204],
+                  "TextSize": 12.5,
+                  "TextWrapped": true,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Top",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 400, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Price",
+                "AbsolutePosition": [162, 444],
+                "AbsoluteSize": [100, 28],
+                "props": {
+                  "Text": "R$ 1,450",
+                  "TextColor3": [255, 214, 102],
+                  "TextSize": 18,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextButton",
+                "Name": "BuyButton",
+                "AbsolutePosition": [162, 480],
+                "AbsoluteSize": [160, 36],
+                "props": {
+                  "Text": "BUY",
+                  "TextColor3": [36, 26, 10],
+                  "TextSize": 15,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "BackgroundColor3": [255, 196, 61],
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3,
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" }
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 10] } },
+                  {
+                    "ClassName": "UIGradient",
+                    "props": { "Color": [[0, [255, 228, 128]], [1, [255, 168, 36]]], "Rotation": 90 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "ItemTile_NebulaCloak",
+            "AbsolutePosition": [374, 158],
+            "AbsoluteSize": [212, 372],
+            "props": {
+              "BackgroundColor3": [38, 42, 72],
+              "BorderSizePixel": 0,
+              "ClipsDescendants": true,
+              "ZIndex": 2
+            },
+            "children": [
+              { "ClassName": "UICorner", "props": { "CornerRadius": [0, 18] } },
+              {
+                "ClassName": "UIStroke",
+                "props": { "Color": [176, 108, 255], "Thickness": 2, "Transparency": 0.25, "ApplyStrokeMode": "Border" }
+              },
+              {
+                "ClassName": "UIGradient",
+                "props": { "Color": [[0, [48, 40, 90]], [1, [28, 28, 54]]], "Rotation": 90 }
+              },
+              {
+                "ClassName": "ImageLabel",
+                "Name": "ItemIcon",
+                "AbsolutePosition": [400, 184],
+                "AbsoluteSize": [160, 150],
+                "props": {
+                  "Image": "rbxassetid://19283746501",
+                  "ImageColor3": [196, 156, 255],
+                  "BackgroundColor3": [22, 24, 42],
+                  "BorderSizePixel": 0,
+                  "ClipsDescendants": true,
+                  "ZIndex": 3
+                },
+                "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [0, 14] } }]
+              },
+              {
+                "ClassName": "Frame",
+                "Name": "RarityPill",
+                "AbsolutePosition": [400, 344],
+                "AbsoluteSize": [80, 24],
+                "props": {
+                  "BackgroundColor3": [176, 108, 255],
+                  "BackgroundTransparency": 0.84,
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+                  {
+                    "ClassName": "UIStroke",
+                    "props": { "Color": [176, 108, 255], "Thickness": 1, "Transparency": 0.45, "ApplyStrokeMode": "Border" }
+                  }
+                ]
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Rarity",
+                "AbsolutePosition": [400, 344],
+                "AbsoluteSize": [80, 24],
+                "props": {
+                  "Text": "EPIC",
+                  "TextColor3": [212, 176, 255],
+                  "TextSize": 10,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 4
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemName",
+                "AbsolutePosition": [400, 374],
+                "AbsoluteSize": [160, 30],
+                "props": {
+                  "Text": "Nebula Cloak",
+                  "TextColor3": [255, 255, 255],
+                  "TextSize": 22,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 700, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemDesc",
+                "AbsolutePosition": [400, 404],
+                "AbsoluteSize": [160, 34],
+                "props": {
+                  "Text": "Woven from drifting nebula dust.",
+                  "TextColor3": [166, 174, 204],
+                  "TextSize": 12.5,
+                  "TextWrapped": true,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Top",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 400, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Price",
+                "AbsolutePosition": [400, 444],
+                "AbsoluteSize": [100, 28],
+                "props": {
+                  "Text": "R$ 980",
+                  "TextColor3": [255, 214, 102],
+                  "TextSize": 18,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextButton",
+                "Name": "BuyButton",
+                "AbsolutePosition": [400, 480],
+                "AbsoluteSize": [160, 36],
+                "props": {
+                  "Text": "BUY",
+                  "TextColor3": [255, 255, 255],
+                  "TextSize": 15,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "BackgroundColor3": [150, 92, 235],
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3,
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" }
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 10] } },
+                  {
+                    "ClassName": "UIGradient",
+                    "props": { "Color": [[0, [196, 138, 255]], [1, [112, 66, 214]]], "Rotation": 90 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "ItemTile_LunarCharm",
+            "AbsolutePosition": [612, 158],
+            "AbsoluteSize": [212, 372],
+            "props": {
+              "BackgroundColor3": [38, 42, 72],
+              "BorderSizePixel": 0,
+              "ClipsDescendants": true,
+              "ZIndex": 2
+            },
+            "children": [
+              { "ClassName": "UICorner", "props": { "CornerRadius": [0, 18] } },
+              {
+                "ClassName": "UIStroke",
+                "props": { "Color": [76, 168, 255], "Thickness": 2, "Transparency": 0.25, "ApplyStrokeMode": "Border" }
+              },
+              {
+                "ClassName": "UIGradient",
+                "props": { "Color": [[0, [36, 48, 86]], [1, [26, 30, 52]]], "Rotation": 90 }
+              },
+              {
+                "ClassName": "ImageLabel",
+                "Name": "ItemIcon",
+                "AbsolutePosition": [638, 184],
+                "AbsoluteSize": [160, 150],
+                "props": {
+                  "Image": "rbxassetid://17564738290",
+                  "ImageColor3": [156, 208, 255],
+                  "BackgroundColor3": [22, 24, 42],
+                  "BorderSizePixel": 0,
+                  "ClipsDescendants": true,
+                  "ZIndex": 3
+                },
+                "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [0, 14] } }]
+              },
+              {
+                "ClassName": "Frame",
+                "Name": "RarityPill",
+                "AbsolutePosition": [638, 344],
+                "AbsoluteSize": [80, 24],
+                "props": {
+                  "BackgroundColor3": [76, 168, 255],
+                  "BackgroundTransparency": 0.84,
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+                  {
+                    "ClassName": "UIStroke",
+                    "props": { "Color": [76, 168, 255], "Thickness": 1, "Transparency": 0.45, "ApplyStrokeMode": "Border" }
+                  }
+                ]
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Rarity",
+                "AbsolutePosition": [638, 344],
+                "AbsoluteSize": [80, 24],
+                "props": {
+                  "Text": "RARE",
+                  "TextColor3": [150, 205, 255],
+                  "TextSize": 10,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 4
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemName",
+                "AbsolutePosition": [638, 374],
+                "AbsoluteSize": [160, 30],
+                "props": {
+                  "Text": "Lunar Charm",
+                  "TextColor3": [255, 255, 255],
+                  "TextSize": 22,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 700, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "ItemDesc",
+                "AbsolutePosition": [638, 404],
+                "AbsoluteSize": [160, 34],
+                "props": {
+                  "Text": "A quiet charm with a silver glow.",
+                  "TextColor3": [166, 174, 204],
+                  "TextSize": 12.5,
+                  "TextWrapped": true,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Top",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 400, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextLabel",
+                "Name": "Price",
+                "AbsolutePosition": [638, 444],
+                "AbsoluteSize": [100, 28],
+                "props": {
+                  "Text": "R$ 640",
+                  "TextColor3": [255, 214, 102],
+                  "TextSize": 18,
+                  "TextXAlignment": "Left",
+                  "TextYAlignment": "Center",
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+                  "ZIndex": 3
+                },
+                "children": []
+              },
+              {
+                "ClassName": "TextButton",
+                "Name": "BuyButton",
+                "AbsolutePosition": [638, 480],
+                "AbsoluteSize": [160, 36],
+                "props": {
+                  "Text": "BUY",
+                  "TextColor3": [255, 255, 255],
+                  "TextSize": 15,
+                  "TextXAlignment": "Center",
+                  "TextYAlignment": "Center",
+                  "BackgroundColor3": [76, 168, 255],
+                  "BorderSizePixel": 0,
+                  "ZIndex": 3,
+                  "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" }
+                },
+                "children": [
+                  { "ClassName": "UICorner", "props": { "CornerRadius": [0, 10] } },
+                  {
+                    "ClassName": "UIGradient",
+                    "props": { "Color": [[0, [122, 202, 255]], [1, [42, 118, 232]]], "Rotation": 90 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

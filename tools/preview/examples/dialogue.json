@@ -1,0 +1,289 @@
+{
+  "viewport": [960, 600],
+  "root": {
+    "ClassName": "ScreenGui",
+    "Name": "DialogueScreen",
+    "AbsolutePosition": [0, 0],
+    "AbsoluteSize": [960, 600],
+    "props": { "ZIndex": 1 },
+    "children": [
+      {
+        "ClassName": "Frame",
+        "Name": "SceneBackdrop",
+        "AbsolutePosition": [0, 0],
+        "AbsoluteSize": [960, 600],
+        "props": { "BackgroundColor3": [22, 18, 42], "BorderSizePixel": 0, "ZIndex": 1 },
+        "children": [
+          {
+            "ClassName": "UIGradient",
+            "props": {
+              "Color": [[0, [48, 28, 82]], [0.55, [22, 24, 56]], [1, [10, 12, 26]]],
+              "Rotation": 90
+            }
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Moon",
+            "AbsolutePosition": [724, 48],
+            "AbsoluteSize": [150, 150],
+            "props": {
+              "BackgroundColor3": [255, 236, 190],
+              "BackgroundTransparency": 0.12,
+              "BorderSizePixel": 0,
+              "ZIndex": 1
+            },
+            "children": [
+              { "ClassName": "UICorner", "props": { "CornerRadius": [1, 0] } },
+              {
+                "ClassName": "UIGradient",
+                "props": { "Color": [[0, [255, 248, 214]], [1, [255, 196, 120]]], "Rotation": 45 }
+              }
+            ]
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Ground",
+            "AbsolutePosition": [0, 470],
+            "AbsoluteSize": [960, 130],
+            "props": {
+              "BackgroundColor3": [10, 10, 24],
+              "BackgroundTransparency": 0.05,
+              "BorderSizePixel": 0,
+              "ZIndex": 1
+            },
+            "children": [
+              {
+                "ClassName": "UIGradient",
+                "props": {
+                  "Color": [[0, [30, 26, 58]], [1, [8, 8, 18]]],
+                  "Rotation": 90
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ClassName": "Frame",
+        "Name": "DialoguePanel",
+        "AbsolutePosition": [60, 240],
+        "AbsoluteSize": [840, 166],
+        "props": {
+          "BackgroundColor3": [18, 20, 38],
+          "BackgroundTransparency": 0.05,
+          "BorderSizePixel": 0,
+          "ClipsDescendants": true,
+          "ZIndex": 2
+        },
+        "children": [
+          { "ClassName": "UICorner", "props": { "CornerRadius": [0, 18] } },
+          {
+            "ClassName": "UIStroke",
+            "props": { "Color": [232, 200, 120], "Thickness": 2, "Transparency": 0.25, "ApplyStrokeMode": "Border" }
+          },
+          {
+            "ClassName": "UIGradient",
+            "props": { "Color": [[0, [26, 29, 54]], [1, [13, 15, 30]]], "Rotation": 0 }
+          },
+          {
+            "ClassName": "ImageLabel",
+            "Name": "Portrait",
+            "AbsolutePosition": [84, 264],
+            "AbsoluteSize": [118, 118],
+            "props": {
+              "Image": "rbxassetid://20482947120",
+              "ImageColor3": [255, 224, 186],
+              "BackgroundColor3": [40, 44, 80],
+              "BorderSizePixel": 0,
+              "ClipsDescendants": true,
+              "ZIndex": 3
+            },
+            "children": [
+              { "ClassName": "UICorner", "props": { "CornerRadius": [1, 0] } },
+              {
+                "ClassName": "UIStroke",
+                "props": { "Color": [232, 200, 120], "Thickness": 2, "Transparency": 0.2, "ApplyStrokeMode": "Border" }
+              }
+            ]
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "NamePlate",
+            "AbsolutePosition": [224, 260],
+            "AbsoluteSize": [136, 28],
+            "props": {
+              "BackgroundColor3": [232, 200, 120],
+              "BorderSizePixel": 0,
+              "ZIndex": 3
+            },
+            "children": [{ "ClassName": "UICorner", "props": { "CornerRadius": [0, 14] } }]
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "SpeakerName",
+            "AbsolutePosition": [224, 260],
+            "AbsoluteSize": [136, 28],
+            "props": {
+              "Text": "CAPTAIN LYRA",
+              "TextColor3": [30, 24, 14],
+              "TextSize": 12,
+              "TextXAlignment": "Center",
+              "TextYAlignment": "Center",
+              "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 800, "Style": "Normal" },
+              "ZIndex": 4
+            },
+            "children": []
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "Line",
+            "AbsolutePosition": [224, 298],
+            "AbsoluteSize": [644, 82],
+            "props": {
+              "Text": "The <b>Star Gate</b> is waking. <font color=\"#ffd166\">Three paths</font> lie before us, <i>traveler</i>.<br/>Which do you choose?",
+              "RichText": true,
+              "TextWrapped": true,
+              "TextColor3": [238, 236, 248],
+              "TextSize": 19,
+              "TextXAlignment": "Left",
+              "TextYAlignment": "Top",
+              "FontFace": { "Family": "rbxasset://fonts/families/SourceSansPro.json", "Weight": 500, "Style": "Normal" },
+              "ZIndex": 3
+            },
+            "children": []
+          },
+          {
+            "ClassName": "TextLabel",
+            "Name": "PageIndicator",
+            "AbsolutePosition": [844, 296],
+            "AbsoluteSize": [36, 20],
+            "props": {
+              "Text": "1/3",
+              "TextColor3": [132, 140, 178],
+              "TextSize": 12,
+              "TextXAlignment": "Right",
+              "TextYAlignment": "Center",
+              "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 600, "Style": "Normal" },
+              "ZIndex": 3
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "ClassName": "TextButton",
+        "Name": "Choice_1",
+        "AbsolutePosition": [224, 428],
+        "AbsoluteSize": [640, 44],
+        "props": {
+          "Text": "1.  Walk through the silver gate.",
+          "TextColor3": [255, 218, 130],
+          "TextSize": 16,
+          "TextXAlignment": "Left",
+          "TextYAlignment": "Center",
+          "BackgroundColor3": [38, 34, 58],
+          "BackgroundTransparency": 0.04,
+          "BorderSizePixel": 0,
+          "ClipsDescendants": true,
+          "ZIndex": 2,
+          "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 600, "Style": "Normal" }
+        },
+        "children": [
+          { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+          {
+            "ClassName": "UIPadding",
+            "props": { "PaddingLeft": [0, 18], "PaddingRight": [0, 16] }
+          },
+          {
+            "ClassName": "UIStroke",
+            "props": { "Color": [232, 200, 120], "Thickness": 1.5, "Transparency": 0.2, "ApplyStrokeMode": "Border" }
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Accent",
+            "AbsolutePosition": [224, 428],
+            "AbsoluteSize": [4, 44],
+            "props": { "BackgroundColor3": [255, 208, 102], "BorderSizePixel": 0, "ZIndex": 3 },
+            "children": []
+          }
+        ]
+      },
+      {
+        "ClassName": "TextButton",
+        "Name": "Choice_2",
+        "AbsolutePosition": [224, 482],
+        "AbsoluteSize": [640, 44],
+        "props": {
+          "Text": "2.  Follow the lantern-lit trail.",
+          "TextColor3": [222, 226, 245],
+          "TextSize": 16,
+          "TextXAlignment": "Left",
+          "TextYAlignment": "Center",
+          "BackgroundColor3": [26, 29, 54],
+          "BackgroundTransparency": 0.06,
+          "BorderSizePixel": 0,
+          "ClipsDescendants": true,
+          "ZIndex": 2,
+          "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 600, "Style": "Normal" }
+        },
+        "children": [
+          { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+          {
+            "ClassName": "UIPadding",
+            "props": { "PaddingLeft": [0, 18], "PaddingRight": [0, 16] }
+          },
+          {
+            "ClassName": "UIStroke",
+            "props": { "Color": [104, 114, 166], "Thickness": 1.5, "Transparency": 0.45, "ApplyStrokeMode": "Border" }
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Accent",
+            "AbsolutePosition": [224, 482],
+            "AbsoluteSize": [4, 44],
+            "props": { "BackgroundColor3": [120, 170, 255], "BorderSizePixel": 0, "ZIndex": 3 },
+            "children": []
+          }
+        ]
+      },
+      {
+        "ClassName": "TextButton",
+        "Name": "Choice_3",
+        "AbsolutePosition": [224, 536],
+        "AbsoluteSize": [640, 44],
+        "props": {
+          "Text": "3.  Climb the floating ruins.",
+          "TextColor3": [222, 226, 245],
+          "TextSize": 16,
+          "TextXAlignment": "Left",
+          "TextYAlignment": "Center",
+          "BackgroundColor3": [26, 29, 54],
+          "BackgroundTransparency": 0.06,
+          "BorderSizePixel": 0,
+          "ClipsDescendants": true,
+          "ZIndex": 2,
+          "FontFace": { "Family": "rbxasset://fonts/families/GothamSSm.json", "Weight": 600, "Style": "Normal" }
+        },
+        "children": [
+          { "ClassName": "UICorner", "props": { "CornerRadius": [0, 12] } },
+          {
+            "ClassName": "UIPadding",
+            "props": { "PaddingLeft": [0, 18], "PaddingRight": [0, 16] }
+          },
+          {
+            "ClassName": "UIStroke",
+            "props": { "Color": [104, 114, 166], "Thickness": 1.5, "Transparency": 0.45, "ApplyStrokeMode": "Border" }
+          },
+          {
+            "ClassName": "Frame",
+            "Name": "Accent",
+            "AbsolutePosition": [224, 536],
+            "AbsoluteSize": [4, 44],
+            "props": { "BackgroundColor3": [190, 130, 255], "BorderSizePixel": 0, "ZIndex": 3 },
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}
