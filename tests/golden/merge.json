@@ -1,0 +1,1274 @@
+[
+ {
+  "origin": "fixture:editing/001-replace-and-add",
+  "existing": "root = Stack([a, b])\na = Text(\"A\")\nb = Text(\"B\")\n",
+  "patch": "root = Stack([a, b, c])\na = Text(\"A2\")\nc = Text(\"C\")\n",
+  "out": {
+   "ok": "root = Stack([a, b, c])\na = Text(\"A2\")\nb = Text(\"B\")\nc = Text(\"C\")"
+  }
+ },
+ {
+  "origin": "fixture:editing/002-delete-and-gc",
+  "existing": "root = Stack([a, b, c])\n$x = 1\na = Text(\"A\")\nb = Text(\"B\")\nc = Text(\"C\")\n",
+  "patch": "root = Stack([a])\nb = null\n",
+  "out": {
+   "ok": "root = Stack([a])\n$x = 1\na = Text(\"A\")"
+  }
+ },
+ {
+  "origin": "fixture:editing/003-state-delete",
+  "existing": "root = Stack([a])\n$x = 1\na = Text(\"A\")\n",
+  "patch": "$x = null\n",
+  "out": {
+   "ok": "root = Stack([a])\na = Text(\"A\")"
+  }
+ },
+ {
+  "origin": "fixture:editing/005-fenced-patch",
+  "existing": "root = Stack([a, b])\na = Text(\"A\")\nb = Text(\"B\")\n",
+  "patch": "Sure! I changed the first line, don't worry.\n```openui\na = Text(\"A2\")\n```\nLet me know if you want more.\n",
+  "out": {
+   "ok": "root = Stack([a, b])\na = Text(\"A2\")\nb = Text(\"B\")"
+  }
+ },
+ {
+  "origin": "fixture:editing/006-no-root-statement-no-gc",
+  "existing": "page = Stack([a])\na = Text(\"A\")\nx = Text(\"X\")\n",
+  "patch": "x = Text(\"X2\")\n",
+  "out": {
+   "ok": "page = Stack([a])\na = Text(\"A\")\nx = Text(\"X2\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$n = 1\n$m = 7\nroot = Stack([bump, go])\nbump = Button(\"Bump\", Action([@Set($m, 9)]))\ngo = Button(\"Go\", Action([@Set($n, 5), @Reset($m), @ToAssistant(\"done\")]))\n",
+  "patch": "root = Stack([save, pick, docs, Text($sel)])\nsave = Button(\"Save\", @ToAssistant(\"Save order\"))\npick = Button(\"Pick B\", @Set($sel, \"b\"))",
+  "out": {
+   "ok": "$n = 1\n$m = 7\nroot = Stack([save, pick, docs, Text($sel)])\nsave = Button(\"Save\", @ToAssistant(\"Save order\"))\npick = Button(\"Pick B\", @Set($sel, \"b\"))"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$n = 1\n$m = 7\nroot = Stack([bump, go])\nbump = Button(\"Bump\", Action([@Set($m, 9)]))\ngo = Button(\"Go\", Action([@Set($n, 5), @Reset($m), @ToAssistant(\"done\")]))\n",
+  "patch": "go = null",
+  "out": {
+   "ok": "$n = 1\n$m = 7\nroot = Stack([bump, go])\nbump = Button(\"Bump\", Action([@Set($m, 9)]))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$note = \"old\"\nroot = Stack([send])\nsend = Button(\"Send\", Action([@Set($note, \"new\"), @ToAssistant(\"Send\")]))\n",
+  "patch": "root = Stack([filter, Metric(\"Tickets\", @Count(tickets.rows))])\nfilter = Input(\"status\", \"Status\", $status)\ntickets = Query(\"listTickets\", {status: $status}, {rows: []})",
+  "out": {
+   "ok": "$note = \"old\"\nroot = Stack([filter, Metric(\"Tickets\", @Count(tickets.rows))])\nfilter = Input(\"status\", \"Status\", $status)\ntickets = Query(\"listTickets\", {status: $status}, {rows: []})"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$note = \"old\"\nroot = Stack([send])\nsend = Button(\"Send\", Action([@Set($note, \"new\"), @ToAssistant(\"Send\")]))\n",
+  "patch": "send = null",
+  "out": {
+   "ok": "$note = \"old\"\nroot = Stack([send])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([copy, both, share])\ncopy = Button(\"Copy\", @CopyToClipboard(\"hello\"))\nboth = Button(\"Both\", Action([@CopyToClipboard(\"a b\"), @ToAssistant(\"Copied\")]))\nshare = Button(\"Share\", null, null, @CopyToClipboard(\"link\"))\n",
+  "patch": "root = Stack([go, ask])\ndocsStep = @OpenUrl(\"https://openui.com\")\ngo = Button(\"Go\", docsStep)",
+  "out": {
+   "ok": "root = Stack([go, ask])\ndocsStep = @OpenUrl(\"https://openui.com\")\ngo = Button(\"Go\", docsStep)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([copy, both, share])\ncopy = Button(\"Copy\", @CopyToClipboard(\"hello\"))\nboth = Button(\"Both\", Action([@CopyToClipboard(\"a b\"), @ToAssistant(\"Copied\")]))\nshare = Button(\"Share\", null, null, @CopyToClipboard(\"link\"))\n",
+  "patch": "share = null",
+  "out": {
+   "ok": "root = Stack([copy, both, share])\ncopy = Button(\"Copy\", @CopyToClipboard(\"hello\"))\nboth = Button(\"Both\", Action([@CopyToClipboard(\"a b\"), @ToAssistant(\"Copied\")]))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([a, b])\na = Text(\"A\")\nb = Text(\"B\")\n",
+  "patch": "a = Text(\"A2\")\nc = Text(\"C\")\n",
+  "out": {
+   "ok": "root = Stack([a, b])\na = Text(\"A2\")\nb = Text(\"B\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([a, b])\na = Text(\"A\")\nb = Text(\"B\")\n",
+  "patch": "b = null",
+  "out": {
+   "ok": "root = Stack([a, b])\na = Text(\"A\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([a])\nb = null\n",
+  "patch": "$x = 1\na = Text(\"A\")\n",
+  "out": {
+   "ok": "root = Stack([a])\n$x = 1\na = Text(\"A\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([a])\nb = null\n",
+  "patch": "b = null",
+  "out": {
+   "ok": "root = Stack([a])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "Sure! I changed the first line, don't worry.\n```openui\na = Text(\"A2\")\n```\nLet me know if you want more.\n",
+  "patch": "a = Text(\"A\")\nx = Text(\"X\")\n",
+  "out": {
+   "ok": "a = Text(\"A\")\nx = Text(\"X\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([t])\nt = Text(\"Hi\")\n",
+  "patch": "title = Text(\"Orders\")\n",
+  "out": {
+   "ok": "root = Stack([t])\nt = Text(\"Hi\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([t])\nt = Text(\"Hi\")\n",
+  "patch": "t = null",
+  "out": {
+   "ok": "root = Stack([t])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = \"hello\"\n",
+  "patch": "page = Stack([Text(\"A\")])\n",
+  "out": {
+   "ok": "root = \"hello\""
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = \"hello\"\n",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "title = Text(\"Orders\")\n",
+  "patch": "chart = Chart([1, 2])\n",
+  "out": {
+   "ok": "title = Text(\"Orders\")\nchart = Chart([1, 2])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "title = Text(\"Orders\")\n",
+  "patch": "title = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = main\nother = Stack([Text(\"x\")])\n",
+  "patch": "chart = Metric(\"Revenue\")\n",
+  "out": {
+   "ok": "root = main"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = main\nother = Stack([Text(\"x\")])\n",
+  "patch": "other = null",
+  "out": {
+   "ok": "root = main"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([t])\nt = Tag(\"x\", \"purple\")\n",
+  "patch": "card = Card(\"T\", Text(\"a\"))\n",
+  "out": {
+   "ok": "root = Stack([t])\nt = Tag(\"x\", \"purple\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([t])\nt = Tag(\"x\", \"purple\")\n",
+  "patch": "t = null",
+  "out": {
+   "ok": "root = Stack([t])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([Text(\"a\"), Query(\"listTickets\", {}, {})])\n",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([Text(\"a\"), Query(\"listTickets\", {}, {})])\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([Text(\"a\"), Query(\"listTickets\", {}, {})])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([a, b, c])\na = Input(\"a\", @Upper(\"x\", \"y\"))\nb = Input(\"b\", @Upper(3))\nc = Input(\"c\", @Upper())\n",
+  "patch": "$count = 2\nlabel = \"Count: \" + $count\ngo = Action([@Set($count, 3)])",
+  "out": {
+   "ok": "root = Stack([a, b, c])\na = Input(\"a\", @Upper(\"x\", \"y\"))\nb = Input(\"b\", @Upper(3))\nc = Input(\"c\", @Upper())\n$count = 2"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([a, b, c])\na = Input(\"a\", @Upper(\"x\", \"y\"))\nb = Input(\"b\", @Upper(3))\nc = Input(\"c\", @Upper())\n",
+  "patch": "c = null",
+  "out": {
+   "ok": "root = Stack([a, b, c])\na = Input(\"a\", @Upper(\"x\", \"y\"))\nb = Input(\"b\", @Upper(3))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([t])\nt = Text(\"first\")\nt = Text(\"second\")\n",
+  "patch": "c = Col(\"coerce\", [\"5\" * 2, \"abc\" * 2, true + 1, null + 1, \"a\" + null, 5 == \"5\", \"\" == 0, null == 0])\no = Col(\"op\", [7 / 0, 7 % 0, \"a\" + 1, 1 + 2 + \"x\", $u || \"fallback\", 0 && \"no\", !0, -\"3\", 3 >= \"3\"])\n",
+  "out": {
+   "ok": "root = Stack([t])\nt = Text(\"second\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([t])\nt = Text(\"first\")\nt = Text(\"second\")\n",
+  "patch": "t = null",
+  "out": {
+   "ok": "root = Stack([t])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([Table([s])])\nrows = [{n: 1, id: \"a\"}, {n: 3, id: \"b\"}, {n: 2, id: \"c\"}]\ns = Col(\"sorted\", [@Sort([\"b\", \"B\", \"a\", \"é\", \"Z\"], \"\"), @Sort([\"10\", \"9\", \"100\"], \"\"), @Sort(rows, \"n\", \"desc\"), @Sort(\"x\", \"\"), @Sort([{k: \"b\"}, {k: null}, {k: \"a\"}], \"k\")])\n",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([Table([s])])\nrows = [{n: 1, id: \"a\"}, {n: 3, id: \"b\"}, {n: 2, id: \"c\"}]\ns = Col(\"sorted\", [@Sort([\"b\", \"B\", \"a\", \"é\", \"Z\"], \"\"), @Sort([\"10\", \"9\", \"100\"], \"\"), @Sort(rows, \"n\", \"desc\"), @Sort(\"x\", \"\"), @Sort([{k: \"b\"}, {k: null}, {k: \"a\"}], \"k\")])\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([Table([s])])\nrows = [{n: 1, id: \"a\"}, {n: 3, id: \"b\"}, {n: 2, id: \"c\"}]\ns = Col(\"sorted\", [@Sort([\"b\", \"B\", \"a\", \"é\", \"Z\"], \"\"), @Sort([\"10\", \"9\", \"100\"], \"\"), @Sort(rows, \"n\", \"desc\"), @Sort(\"x\", \"\"), @Sort([{k: \"b\"}, {k: null}, {k: \"a\"}], \"k\")])\n",
+  "patch": "s = null",
+  "out": {
+   "ok": "root = Stack([Table([s])])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$items = Query(\"listTickets\", {}, {rows: []})\nroot = Stack([Metric(\"n\", @Count($items.rows))])\n",
+  "patch": "```openui\nroot = Stack([a, b])\na = Text(\"use ``` here\")",
+  "out": {
+   "ok": "$items = Query(\"listTickets\", {}, {rows: []})\nroot = Stack([a, b])\na = Text(\"use ``` here\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$items = Query(\"listTickets\", {}, {rows: []})\nroot = Stack([Metric(\"n\", @Count($items.rows))])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": "$items = Query(\"listTickets\", {}, {rows: []})"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([a, b, c])\na = Text(\"q\\\"d\\\\b\\tt\\u0041\")\nb = Text('it\\'s')\nc = Text('x\\ny')\n",
+  "patch": "c = Col(\"n\", [1 -2, 3, 4 - 1, -5])\n",
+  "out": {
+   "ok": "root = Stack([a, b, c])\na = Text(\"q\\\"d\\\\b\\tt\\u0041\")\nb = Text('it\\'s')\nc = Col(\"n\", [1 -2, 3, 4 - 1, -5])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([a, b, c])\na = Text(\"q\\\"d\\\\b\\tt\\u0041\")\nb = Text('it\\'s')\nc = Text('x\\ny')\n",
+  "patch": "c = null",
+  "out": {
+   "ok": "root = Stack([a, b, c])\na = Text(\"q\\\"d\\\\b\\tt\\u0041\")\nb = Text('it\\'s')"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([Table([c])])\nm = [[1, 2], [3, 4]]\no = {0: \"zero\"}\nc = Col(\"d\", [m[1][0], o.0, m.0])\n",
+  "patch": "header = Text(\"Title\", \"heading\")\n",
+  "out": {
+   "ok": "root = Stack([Table([c])])\nm = [[1, 2], [3, 4]]\no = {0: \"zero\"}\nc = Col(\"d\", [m[1][0], o.0, m.0])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([Table([c])])\nm = [[1, 2], [3, 4]]\no = {0: \"zero\"}\nc = Col(\"d\", [m[1][0], o.0, m.0])\n",
+  "patch": "c = null",
+  "out": {
+   "ok": "root = Stack([Table([c])])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$query = \"\"\nroot = Stack([search, Text(\"You typed: \" + $query)])\nsearch = Input(\"search\", \"Search\", $query)\n",
+  "patch": "email = Input(\"email\", \"Email\")\nsend = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n",
+  "out": {
+   "ok": "$query = \"\"\nroot = Stack([search, Text(\"You typed: \" + $query)])\nsearch = Input(\"search\", \"Search\", $query)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$query = \"\"\nroot = Stack([search, Text(\"You typed: \" + $query)])\nsearch = Input(\"search\", \"Search\", $query)\n",
+  "patch": "search = null",
+  "out": {
+   "ok": "$query = \"\"\nroot = Stack([search, Text(\"You typed: \" + $query)])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([header, kpis])\nheader = Text(\"Tickets\", \"heading\")\nkpis = Stack([open, closed])\nopen = Metric(\"Open\", @Count(@Filter(tickets.rows, \"status\", \"==\", \"open\")))\nclosed = Metric(\"Closed\", 8)\ntickets = Query(\"listTickets\", {}, { rows: [] })\n",
+  "patch": "root = Stack([Text(s)])\ns = $n > 0\n  ? \"some\"",
+  "out": {
+   "ok": "root = Stack([Text(s)])\ns = $n > 0\n  ? \"some\""
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([header, kpis])\nheader = Text(\"Tickets\", \"heading\")\nkpis = Stack([open, closed])\nopen = Metric(\"Open\", @Count(@Filter(tickets.rows, \"status\", \"==\", \"open\")))\nclosed = Metric(\"Closed\", 8)\ntickets = Query(\"listTickets\", {}, { rows: [] })\n",
+  "patch": "tickets = null",
+  "out": {
+   "ok": "root = Stack([header, kpis])\nheader = Text(\"Tickets\", \"heading\")\nkpis = Stack([open, closed])\nopen = Metric(\"Open\", @Count(@Filter(tickets.rows, \"status\", \"==\", \"open\")))\nclosed = Metric(\"Closed\", 8)"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([t])\nt = Text(\"a\\",
+  "patch": "state_name    = \"$\" identifier ;\nfunction_name = \"@\" identifier ;\n",
+  "out": {
+   "ok": "root = Stack([t])\nt = Text(\"a\\"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([t])\nt = Text(\"a\\",
+  "patch": "t = null",
+  "out": {
+   "ok": "root = Stack([t])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "program        = statement { newline statement } ;\nstatement      = ( identifier | state_name ) \"=\" expression ;\nexpression     = ternary ;\nternary        = or [ \"?\" ternary \":\" ternary ] ;\nor             = and { \"||\" and } ;\nand            = equality { \"&&\" equality } ;\nequality       = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison     = additive { ( \">\" | \"<\" | \">=\" | \"<=\" ) additive } ;\nadditive       = multiplicative { ( \"+\" | \"-\" ) multiplicative } ;\nmultiplicative = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary          = { \"!\" | \"-\" } postfix ;\npostfix        = primary { \".\" field | \"[\" expression \"]\" } ;\nprimary        = literal | array | object | call | reference\n               | \"(\" expression \")\" ;\ncall           = ( ComponentName | function_name ) \"(\" [ arguments ] \")\" ;\narguments      = expression { [ \",\" ] expression } ;\narray          = \"[\" [ arguments ] \"]\" ;\nobject         = \"{\" [ key \":\" expression { [ \",\" ] key \":\" expression } ] \"}\" ;\nliteral        = string | number | \"true\" | \"false\" | \"null\" ;\nreference      = identifier | state_name ;\n",
+  "patch": "page = Card([title])\n",
+  "out": {
+   "ok": "program        = statement { newline statement } ;\nstatement      = ( identifier | state_name ) \"=\" expression ;\nexpression     = ternary ;\nternary        = or [ \"?\" ternary \":\" ternary ] ;\nor             = and { \"||\" and } ;\nand            = equality { \"&&\" equality } ;\nequality       = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison     = additive { ( \">\" | \"<\" | \">=\" | \"<=\" ) additive } ;\nadditive       = multiplicative { ( \"+\" | \"-\" ) multiplicative } ;\nmultiplicative = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary          = { \"!\" | \"-\" } postfix ;\npostfix        = primary { \".\" field | \"[\" expression \"]\" } ;\nprimary        = literal | array | object | call | reference\ncall           = ( ComponentName | function_name ) \"(\" [ arguments ] \")\" ;\narguments      = expression { [ \",\" ] expression } ;\narray          = \"[\" [ arguments ] \"]\" ;\nobject         = \"{\" [ key \":\" expression { [ \",\" ] key \":\" expression } ] \"}\" ;\nliteral        = string | number | \"true\" | \"false\" | \"null\" ;\nreference      = identifier | state_name ;\npage = Card([title])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "program        = statement { newline statement } ;\nstatement      = ( identifier | state_name ) \"=\" expression ;\nexpression     = ternary ;\nternary        = or [ \"?\" ternary \":\" ternary ] ;\nor             = and { \"||\" and } ;\nand            = equality { \"&&\" equality } ;\nequality       = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison     = additive { ( \">\" | \"<\" | \">=\" | \"<=\" ) additive } ;\nadditive       = multiplicative { ( \"+\" | \"-\" ) multiplicative } ;\nmultiplicative = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary          = { \"!\" | \"-\" } postfix ;\npostfix        = primary { \".\" field | \"[\" expression \"]\" } ;\nprimary        = literal | array | object | call | reference\n               | \"(\" expression \")\" ;\ncall           = ( ComponentName | function_name ) \"(\" [ arguments ] \")\" ;\narguments      = expression { [ \",\" ] expression } ;\narray          = \"[\" [ arguments ] \"]\" ;\nobject         = \"{\" [ key \":\" expression { [ \",\" ] key \":\" expression } ] \"}\" ;\nliteral        = string | number | \"true\" | \"false\" | \"null\" ;\nreference      = identifier | state_name ;\n",
+  "patch": "reference = null",
+  "out": {
+   "ok": "program        = statement { newline statement } ;\nstatement      = ( identifier | state_name ) \"=\" expression ;\nexpression     = ternary ;\nternary        = or [ \"?\" ternary \":\" ternary ] ;\nor             = and { \"||\" and } ;\nand            = equality { \"&&\" equality } ;\nequality       = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison     = additive { ( \">\" | \"<\" | \">=\" | \"<=\" ) additive } ;\nadditive       = multiplicative { ( \"+\" | \"-\" ) multiplicative } ;\nmultiplicative = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary          = { \"!\" | \"-\" } postfix ;\npostfix        = primary { \".\" field | \"[\" expression \"]\" } ;\nprimary        = literal | array | object | call | reference\ncall           = ( ComponentName | function_name ) \"(\" [ arguments ] \")\" ;\narguments      = expression { [ \",\" ] expression } ;\narray          = \"[\" [ arguments ] \"]\" ;\nobject         = \"{\" [ key \":\" expression { [ \",\" ] key \":\" expression } ] \"}\" ;\nliteral        = string | number | \"true\" | \"false\" | \"null\" ;"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$status = \"open\"\ntickets = Query(\"listTickets\", { status: $status }, { rows: [] })\nopenCount = @Count(tickets.rows)\n",
+  "patch": "search = Input(\"search\", \"Search tickets\", \"text\", null, $query)\n",
+  "out": {
+   "ok": "$status = \"open\"\ntickets = Query(\"listTickets\", { status: $status }, { rows: [] })\nopenCount = @Count(tickets.rows)\nsearch = Input(\"search\", \"Search tickets\", \"text\", null, $query)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$status = \"open\"\ntickets = Query(\"listTickets\", { status: $status }, { rows: [] })\nopenCount = @Count(tickets.rows)\n",
+  "patch": "openCount = null",
+  "out": {
+   "ok": "$status = \"open\"\ntickets = Query(\"listTickets\", { status: $status }, { rows: [] })"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "btn = Button(\"Save changes\", saveAction, \"primary\")\n",
+  "patch": "title = Header(\"Support Overview\")\nkpis = Stack([openCount, closedCount])\nopenCount = Metric(\"Open\", 12)",
+  "out": {
+   "ok": "btn = Button(\"Save changes\", saveAction, \"primary\")\ntitle = Header(\"Support Overview\")\nkpis = Stack([openCount, closedCount])\nopenCount = Metric(\"Open\", 12)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "btn = Button(\"Save changes\", saveAction, \"primary\")\n",
+  "patch": "btn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", { orderId: 42 }))\n",
+  "patch": "",
+  "out": {
+   "ok": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", { orderId: 42 }))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", { orderId: 42 }))\n",
+  "patch": "approveBtn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "contactForm = Form(\"contact\", Buttons([submitBtn]), [nameField, emailField])\nnameField = FormControl(\"Name\", Input(\"name\", \"Your name\", \"text\", { required: true }))\nemailField = FormControl(\"Email\", Input(\"email\", \"your@email.com\", \"email\", { required: true, email: true }))\nsubmitBtn = Button(\"Submit\")\n",
+  "patch": "chart = BarChart(weekLabels, [series])\nweekLabels = [\"W1\", \"W2\", \"W3\", \"W4\"]\nseries = Series(\"Revenue\", [4800, 5300, 5100, 6200])",
+  "out": {
+   "ok": "contactForm = Form(\"contact\", Buttons([submitBtn]), [nameField, emailField])\nnameField = FormControl(\"Name\", Input(\"name\", \"Your name\", \"text\", { required: true }))\nemailField = FormControl(\"Email\", Input(\"email\", \"your@email.com\", \"email\", { required: true, email: true }))\nsubmitBtn = Button(\"Submit\")\nchart = BarChart(weekLabels, [series])\nweekLabels = [\"W1\", \"W2\", \"W3\", \"W4\"]\nseries = Series(\"Revenue\", [4800, 5300, 5100, 6200])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "contactForm = Form(\"contact\", Buttons([submitBtn]), [nameField, emailField])\nnameField = FormControl(\"Name\", Input(\"name\", \"Your name\", \"text\", { required: true }))\nemailField = FormControl(\"Email\", Input(\"email\", \"your@email.com\", \"email\", { required: true, email: true }))\nsubmitBtn = Button(\"Submit\")\n",
+  "patch": "submitBtn = null",
+  "out": {
+   "ok": "contactForm = Form(\"contact\", Buttons([submitBtn]), [nameField, emailField])\nnameField = FormControl(\"Name\", Input(\"name\", \"Your name\", \"text\", { required: true }))\nemailField = FormControl(\"Email\", Input(\"email\", \"your@email.com\", \"email\", { required: true, email: true }))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "urgent = @Filter(tickets.rows, \"priority\", \"==\", \"high\")\nnewest = @Sort(urgent, \"createdAt\", \"desc\")\nrows = @Each(newest, \"t\", Row(t.title, Tag(t.priority)))\n",
+  "patch": "search = Input(\"search\", \"Search tickets\", \"text\", null, $query)\nlabel = TextContent(\"Searching for \" + $query)\n",
+  "out": {
+   "ok": "urgent = @Filter(tickets.rows, \"priority\", \"==\", \"high\")\nnewest = @Sort(urgent, \"createdAt\", \"desc\")\nrows = @Each(newest, \"t\", Row(t.title, Tag(t.priority)))\nsearch = Input(\"search\", \"Search tickets\", \"text\", null, $query)\nlabel = TextContent(\"Searching for \" + $query)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "urgent = @Filter(tickets.rows, \"priority\", \"==\", \"high\")\nnewest = @Sort(urgent, \"createdAt\", \"desc\")\nrows = @Each(newest, \"t\", Row(t.title, Tag(t.priority)))\n",
+  "patch": "rows = null",
+  "out": {
+   "ok": "urgent = @Filter(tickets.rows, \"priority\", \"==\", \"high\")\nnewest = @Sort(urgent, \"createdAt\", \"desc\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$days = \"7\"\ndata = Query(\"analytics\", { days: $days }, { rows: [] })\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n",
+  "patch": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\n",
+  "out": {
+   "ok": "$days = \"7\"\ndata = Query(\"analytics\", { days: $days }, { rows: [] })\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\nsubmitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$days = \"7\"\ndata = Query(\"analytics\", { days: $days }, { rows: [] })\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n",
+  "patch": "filter = null",
+  "out": {
+   "ok": "$days = \"7\"\ndata = Query(\"analytics\", { days: $days }, { rows: [] })"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "]]>openui:content?library=support%401.2.0\nroot = Card([header, chart])\nheader = Header(\"Monthly Revenue\", \"Last 6 months\")\n]]>openui:context\n{\"formState\": {\"days\": \"30\"}, \"context\": {\"orderId\": 42}}\n]]>openui:end\n",
+  "patch": "kind       = lowercase_letter { lowercase_letter } ;\nline_end   = \"\\n\" | \"\\r\\n\" | end of message ;\n",
+  "out": {
+   "ok": "root = Card([header, chart])\nheader = Header(\"Monthly Revenue\", \"Last 6 months\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "NEXT_PUBLIC_DEMOS_DISABLED=1\n",
+  "patch": "header = Header(\"Executive Revenue Dashboard\", \"Q4 Performance Overview\")\n\n# json-render: one patch of many",
+  "out": {
+   "ok": "NEXT_PUBLIC_DEMOS_DISABLED=1\nheader = Header(\"Executive Revenue Dashboard\", \"Q4 Performance Overview\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "NEXT_PUBLIC_DEMOS_DISABLED=1\n",
+  "patch": "NEXT_PUBLIC_DEMOS_DISABLED = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$weeks = \"8\"\nroot = Stack([filter, chart])\nfilter = Select(\"weeks\", [SelectItem(\"4\", \"Last 4 weeks\"), SelectItem(\"8\", \"Last 8 weeks\")], null, null, $weeks)\nweekly = Query(\"weekly_signups\", {weeks: $weeks}, {rows: []})\nlatest = @Last(@Sort(weekly.rows, \"week_start\"))\nchart = BarChart(weekly.rows.week_start, [Series(\"Signups\", weekly.rows.signups)])\n",
+  "patch": "header = CardHeader(\"Q1 revenue\", \"All segments\")\nchart = BarChart(months, [revSeries])\nmonths = [\"Jan\", \"Feb\", \"Mar\"]",
+  "out": {
+   "ok": "$weeks = \"8\"\nroot = Stack([filter, chart])\nfilter = Select(\"weeks\", [SelectItem(\"4\", \"Last 4 weeks\"), SelectItem(\"8\", \"Last 8 weeks\")], null, null, $weeks)\nchart = BarChart(months, [revSeries])\nmonths = [\"Jan\", \"Feb\", \"Mar\"]"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$weeks = \"8\"\nroot = Stack([filter, chart])\nfilter = Select(\"weeks\", [SelectItem(\"4\", \"Last 4 weeks\"), SelectItem(\"8\", \"Last 8 weeks\")], null, null, $weeks)\nweekly = Query(\"weekly_signups\", {weeks: $weeks}, {rows: []})\nlatest = @Last(@Sort(weekly.rows, \"week_start\"))\nchart = BarChart(weekly.rows.week_start, [Series(\"Signups\", weekly.rows.signups)])\n",
+  "patch": "chart = null",
+  "out": {
+   "ok": "$weeks = \"8\"\nroot = Stack([filter, chart])\nfilter = Select(\"weeks\", [SelectItem(\"4\", \"Last 4 weeks\"), SelectItem(\"8\", \"Last 8 weeks\")], null, null, $weeks)"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), tbl, footer])\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\nsubmitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\nopenCount = @Count(@Filter(todos.rows, \"completed\", \"==\", false))\ntbl = Table([Col(\"Title\", todos.rows.title), Col(\"Done\", todos.rows.completed)])\nfooter = TextContent(\"\" + openCount + \" items left\", \"small\")\n",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), tbl, footer])\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\nsubmitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\nopenCount = @Count(@Filter(todos.rows, \"completed\", \"==\", false))\ntbl = Table([Col(\"Title\", todos.rows.title), Col(\"Done\", todos.rows.completed)])\nfooter = TextContent(\"\" + openCount + \" items left\", \"small\")\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), tbl, footer])\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\nsubmitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\nopenCount = @Count(@Filter(todos.rows, \"completed\", \"==\", false))\ntbl = Table([Col(\"Title\", todos.rows.title), Col(\"Done\", todos.rows.completed)])\nfooter = TextContent(\"\" + openCount + \" items left\", \"small\")\n",
+  "patch": "footer = null",
+  "out": {
+   "ok": "root = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), tbl, footer])\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\nsubmitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\ntbl = Table([Col(\"Title\", todos.rows.title), Col(\"Done\", todos.rows.completed)])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "submitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\n",
+  "patch": "filterBar = Select(\"filter\", $filter, [SelectItem(\"all\", \"All\"), SelectItem(\"active\", \"Active\"), SelectItem(\"completed\", \"Completed\")])\nroot = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), filterBar, tbl, footer])\n",
+  "out": {
+   "ok": "submitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\nfilterBar = Select(\"filter\", $filter, [SelectItem(\"all\", \"All\"), SelectItem(\"active\", \"Active\"), SelectItem(\"completed\", \"Completed\")])\nroot = Stack([CardHeader(\"Todos\"), Stack([Input(\"title\", $title, \"What needs to be done?\"), submitBtn], \"row\"), filterBar, tbl, footer])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "submitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\ntodos = Query(\"list_todos\", {}, {rows: []})\ncreateResult = Mutation(\"create_todo\", {title: $title})\n",
+  "patch": "createResult = null",
+  "out": {
+   "ok": "submitBtn = Button(\"Add\", Action([@Run(createResult), @Run(todos), @Reset($title)]))\ntodos = Query(\"list_todos\", {}, {rows: []})"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "metrics = Query(\"query_orders\", {days: $days, groupBy: \"category\"}, {rows: []})\nchart = BarChart(metrics.rows.category, [Series(\"Revenue\", metrics.rows.revenue)])\ntbl = Table([Col(\"Category\", metrics.rows.category), Col(\"Revenue\", metrics.rows.revenue, \"number\")])\n",
+  "patch": "  ContinueConversation = \"continue_conversation\",\n  OpenUrl = \"open_url\",\n}",
+  "out": {
+   "ok": "metrics = Query(\"query_orders\", {days: $days, groupBy: \"category\"}, {rows: []})\nchart = BarChart(metrics.rows.category, [Series(\"Revenue\", metrics.rows.revenue)])\ntbl = Table([Col(\"Category\", metrics.rows.category), Col(\"Revenue\", metrics.rows.revenue, \"number\")])\nContinueConversation = \"continue_conversation\",\nOpenUrl = \"open_url\","
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "metrics = Query(\"query_orders\", {days: $days, groupBy: \"category\"}, {rows: []})\nchart = BarChart(metrics.rows.category, [Series(\"Revenue\", metrics.rows.revenue)])\ntbl = Table([Col(\"Category\", metrics.rows.category), Col(\"Revenue\", metrics.rows.revenue, \"number\")])\n",
+  "patch": "tbl = null",
+  "out": {
+   "ok": "metrics = Query(\"query_orders\", {days: $days, groupBy: \"category\"}, {rows: []})\nchart = BarChart(metrics.rows.category, [Series(\"Revenue\", metrics.rows.revenue)])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "client.chat.completions.create(\n    model=\"anthropic/claude-sonnet-5\",\n    messages=[\n        {\n            \"role\": \"system\",\n            \"content\": [\n                {\n                    \"type\": \"text\",\n                    \"text\": SYSTEM_PROMPT,\n                    \"prompt_cache_breakpoint\": {\"mode\": \"explicit\"},\n                }\n            ],\n        },\n        {\"role\": \"user\", \"content\": \"...\"},\n    ],\n)\n",
+  "patch": "",
+  "out": {
+   "ok": "client.chat.completions.create(\n    model=\"anthropic/claude-sonnet-5\",\n    messages=[\n        {\n            \"role\": \"system\",\n            \"content\": [\n                {\n                    \"type\": \"text\",\n                    \"text\": SYSTEM_PROMPT,\n                    \"prompt_cache_breakpoint\": {\"mode\": \"explicit\"},\n                }\n            ],\n        },\n        {\"role\": \"user\", \"content\": \"...\"},\n    ],\n)\n"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", {orderId: 42}))\n",
+  "patch": "",
+  "out": {
+   "ok": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", {orderId: 42}))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "approveBtn = Button(\"Approve\", @ToAssistant(\"Approve this order\", {orderId: 42}))\n",
+  "patch": "approveBtn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([card])\ncard = Card([CardHeader(\"Order ORD-1042\", \"3 items, $120\"), status, buttons])\napproveOrder = Mutation(\"approve_order\", {orderId: \"ORD-1042\"})\nstatus = approveOrder.status == \"success\" ? Callout(\"success\", \"Approved\", \"The order is approved.\") : null\nbuttons = Buttons([approveBtn, copyBtn])\napproveBtn = Button(\"Approve\", Action([@Run(approveOrder), @ToAssistant(\"I approved order ORD-1042\")]), \"primary\")\ncopyBtn = Button(\"Copy ID\", @CopyToClipboard(\"ORD-1042\"), \"secondary\")\n",
+  "patch": "\nroot = Stack([header, tbl])          root = Stack([header, chart, tbl])  ← updated\nheader = CardHeader(\"Tickets\")       chart = PieChart(...)               ← new",
+  "out": {
+   "ok": "root = Stack([header, tbl])          root = Stack([header, chart, tbl])  ← updated\nheader = CardHeader(\"Tickets\")       chart = PieChart(...)               ← new"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([card])\ncard = Card([CardHeader(\"Order ORD-1042\", \"3 items, $120\"), status, buttons])\napproveOrder = Mutation(\"approve_order\", {orderId: \"ORD-1042\"})\nstatus = approveOrder.status == \"success\" ? Callout(\"success\", \"Approved\", \"The order is approved.\") : null\nbuttons = Buttons([approveBtn, copyBtn])\napproveBtn = Button(\"Approve\", Action([@Run(approveOrder), @ToAssistant(\"I approved order ORD-1042\")]), \"primary\")\ncopyBtn = Button(\"Copy ID\", @CopyToClipboard(\"ORD-1042\"), \"secondary\")\n",
+  "patch": "copyBtn = null",
+  "out": {
+   "ok": "root = Stack([card])\ncard = Card([CardHeader(\"Order ORD-1042\", \"3 items, $120\"), status, buttons])\napproveOrder = Mutation(\"approve_order\", {orderId: \"ORD-1042\"})\nstatus = approveOrder.status == \"success\" ? Callout(\"success\", \"Approved\", \"The order is approved.\") : null\nbuttons = Buttons([approveBtn, copyBtn])\napproveBtn = Button(\"Approve\", Action([@Run(approveOrder), @ToAssistant(\"I approved order ORD-1042\")]), \"primary\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([title, tbl])\ntitle = TextContent(\"Employees (Sample)\", \"large-heavy\")\ntbl = Table([Col(\"Name\", names), Col(\"Department\", departments), Col(\"Salary\", salaries, \"number\"), Col(\"YoY change (%)\", changes, \"number\")])\nnames = [\"Ava Patel\", \"Marcus Lee\", \"Sofia Ramirez\", \"Ethan Brooks\", \"Nina Chen\"]\ndepartments = [\"Engineering\", \"Sales\", \"Marketing\", \"Finance\", \"HR\"]\nsalaries = [132000, 98000, 105000, 118500, 89000]\nchanges = [6.5, 4.2, 3.1, 5.0, 2.4]\n",
+  "patch": "header = CardHeader(\"Q4 Revenue\")\nchart = BarChart([\"Oct\", \"Nov\", \"Dec\"], [Series(\"Revenue\", [120, 150, 180])])\n",
+  "out": {
+   "ok": "root = Stack([title, tbl])\ntitle = TextContent(\"Employees (Sample)\", \"large-heavy\")\ntbl = Table([Col(\"Name\", names), Col(\"Department\", departments), Col(\"Salary\", salaries, \"number\"), Col(\"YoY change (%)\", changes, \"number\")])\nnames = [\"Ava Patel\", \"Marcus Lee\", \"Sofia Ramirez\", \"Ethan Brooks\", \"Nina Chen\"]\ndepartments = [\"Engineering\", \"Sales\", \"Marketing\", \"Finance\", \"HR\"]\nsalaries = [132000, 98000, 105000, 118500, 89000]\nchanges = [6.5, 4.2, 3.1, 5.0, 2.4]"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([title, tbl])\ntitle = TextContent(\"Employees (Sample)\", \"large-heavy\")\ntbl = Table([Col(\"Name\", names), Col(\"Department\", departments), Col(\"Salary\", salaries, \"number\"), Col(\"YoY change (%)\", changes, \"number\")])\nnames = [\"Ava Patel\", \"Marcus Lee\", \"Sofia Ramirez\", \"Ethan Brooks\", \"Nina Chen\"]\ndepartments = [\"Engineering\", \"Sales\", \"Marketing\", \"Finance\", \"HR\"]\nsalaries = [132000, 98000, 105000, 118500, 89000]\nchanges = [6.5, 4.2, 3.1, 5.0, 2.4]\n",
+  "patch": "changes = null",
+  "out": {
+   "ok": "root = Stack([title, tbl])\ntitle = TextContent(\"Employees (Sample)\", \"large-heavy\")\ntbl = Table([Col(\"Name\", names), Col(\"Department\", departments), Col(\"Salary\", salaries, \"number\"), Col(\"YoY change (%)\", changes, \"number\")])\nnames = [\"Ava Patel\", \"Marcus Lee\", \"Sofia Ramirez\", \"Ethan Brooks\", \"Nina Chen\"]\ndepartments = [\"Engineering\", \"Sales\", \"Marketing\", \"Finance\", \"HR\"]\nsalaries = [132000, 98000, 105000, 118500, 89000]"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$search = \"\"\nsearchBox = Input(\"search\", \"Search...\", \"text\", null, $search)\nfiltered = @Filter(data.rows, \"title\", \"contains\", $search)\n",
+  "patch": "createResult = Mutation(\"create_ticket\", {title: $title})\n",
+  "out": {
+   "ok": "$search = \"\"\nsearchBox = Input(\"search\", \"Search...\", \"text\", null, $search)\nfiltered = @Filter(data.rows, \"title\", \"contains\", $search)\ncreateResult = Mutation(\"create_ticket\", {title: $title})"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$search = \"\"\nsearchBox = Input(\"search\", \"Search...\", \"text\", null, $search)\nfiltered = @Filter(data.rows, \"title\", \"contains\", $search)\n",
+  "patch": "filtered = null",
+  "out": {
+   "ok": "$search = \"\"\nsearchBox = Input(\"search\", \"Search...\", \"text\", null, $search)"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Set($success, true), @Reset($title)]))\n",
+  "patch": "",
+  "out": {
+   "ok": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Set($success, true), @Reset($title)]))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Set($success, true), @Reset($title)]))\n",
+  "patch": "submitBtn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = TextContent(\"Total: \" + @Total(items))\n",
+  "patch": "",
+  "out": {
+   "ok": "root = TextContent(\"Total: \" + @Total(items))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = TextContent(\"Total: \" + @Total(items))\n",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "priorityTags = @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\"))\n",
+  "patch": "",
+  "out": {
+   "ok": "priorityTags = @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\"))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "priorityTags = @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\"))\n",
+  "patch": "priorityTags = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([header, tbl])\nheader = CardHeader(\"Tickets\")\ntickets = Query(\"list_tickets\", {}, {rows: []})\ntbl = Table([Col(\"Title\", tickets.rows.title), Col(\"Status\", tickets.rows.status)])\n",
+  "patch": "chart = PieChart([\"Open\", \"Closed\"], [@Count(@Filter(tickets.rows, \"status\", \"==\", \"open\")), @Count(@Filter(tickets.rows, \"status\", \"==\", \"closed\"))], \"donut\")\n",
+  "out": {
+   "ok": "root = Stack([header, tbl])\nheader = CardHeader(\"Tickets\")\ntickets = Query(\"list_tickets\", {}, {rows: []})\ntbl = Table([Col(\"Title\", tickets.rows.title), Col(\"Status\", tickets.rows.status)])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([header, tbl])\nheader = CardHeader(\"Tickets\")\ntickets = Query(\"list_tickets\", {}, {rows: []})\ntbl = Table([Col(\"Title\", tickets.rows.title), Col(\"Status\", tickets.rows.status)])\n",
+  "patch": "tbl = null",
+  "out": {
+   "ok": "root = Stack([header, tbl])\nheader = CardHeader(\"Tickets\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about these tickets\"))\nsubmitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\n",
+  "patch": "root = Card([title, saveBtn])\ntitle = TextContent(\"Order 42\")\nsaveBtn = Button(\"Save\", @ToAssistant(\"Save order\", {orderId: 42}))",
+  "out": {
+   "ok": "root = Card([title, saveBtn])\ntitle = TextContent(\"Order 42\")\nsaveBtn = Button(\"Save\", @ToAssistant(\"Save order\", {orderId: 42}))"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about these tickets\"))\nsubmitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\n",
+  "patch": "submitBtn = null",
+  "out": {
+   "ok": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about these tickets\"))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$title = \"\"\n$priority = \"medium\"\n$showEdit = false\n$editId = \"\"\n$editTitle = \"\"\n$editPriority = \"medium\"\ncreateResult = Mutation(\"create_ticket\", {title: $title, priority: $priority})\nupdateResult = Mutation(\"update_ticket\", {id: $editId, title: $editTitle, priority: $editPriority})\ntickets = Query(\"list_tickets\", {}, {rows: []})\ncreateBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title, $priority)]))\ncreateForm = Form(\"create\", createBtn, [\n  FormControl(\"Title\", Input(\"title\", \"Ticket title\", \"text\", {required: true}, $title)),\n  FormControl(\"Priority\", Select(\"priority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $priority))\n])\ntbl = Table([\n  Col(\"Title\", tickets.rows.title),\n  Col(\"Priority\", @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\", t.priority == \"high\" ? \"danger\" : \"neutral\"))),\n  Col(\"Edit\", @Each(tickets.rows, \"t\", Button(\"Edit\", Action([@Set($editId, t.id), @Set($editTitle, t.title), @Set($editPriority, t.priority), @Set($showEdit, true)]), \"secondary\", \"normal\", \"small\")))\n])\nsaveBtn = Button(\"Save\", Action([@Run(updateResult), @Run(tickets), @Set($showEdit, false)]), \"primary\")\ncancelBtn = Button(\"Cancel\", Action([@Set($showEdit, false)]), \"secondary\")\neditForm = Form(\"edit\", Buttons([saveBtn, cancelBtn]), [\n  FormControl(\"Title\", Input(\"editTitle\", \"\", \"text\", {required: true}, $editTitle)),\n  FormControl(\"Priority\", Select(\"editPriority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $editPriority))\n])\neditModal = Modal(\"Edit Ticket\", $showEdit, [editForm])\nroot = Stack([CardHeader(\"Tickets\"), createForm, tbl, editModal])\n",
+  "patch": "data = Query(\"get_usage_metrics\", {days: $days}, {totalEvents: 0, totalUsers: 0, data: []})\nfilter = FormControl(\"Date Range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"14\", \"14 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))\nkpiRow = Stack([",
+  "out": {
+   "ok": "$title = \"\"\n$priority = \"medium\"\n$showEdit = false\n$editId = \"\"\n$editTitle = \"\"\n$editPriority = \"medium\"\ncreateResult = Mutation(\"create_ticket\", {title: $title, priority: $priority})\nupdateResult = Mutation(\"update_ticket\", {id: $editId, title: $editTitle, priority: $editPriority})\ntickets = Query(\"list_tickets\", {}, {rows: []})\ncreateBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title, $priority)]))\ncreateForm = Form(\"create\", createBtn, [\n  FormControl(\"Title\", Input(\"title\", \"Ticket title\", \"text\", {required: true}, $title)),\n  FormControl(\"Priority\", Select(\"priority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $priority))\n])\ntbl = Table([\n  Col(\"Title\", tickets.rows.title),\n  Col(\"Priority\", @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\", t.priority == \"high\" ? \"danger\" : \"neutral\"))),\n  Col(\"Edit\", @Each(tickets.rows, \"t\", Button(\"Edit\", Action([@Set($editId, t.id), @Set($editTitle, t.title), @Set($editPriority, t.priority), @Set($showEdit, true)]), \"secondary\", \"normal\", \"small\")))\n])\nsaveBtn = Button(\"Save\", Action([@Run(updateResult), @Run(tickets), @Set($showEdit, false)]), \"primary\")\ncancelBtn = Button(\"Cancel\", Action([@Set($showEdit, false)]), \"secondary\")\neditForm = Form(\"edit\", Buttons([saveBtn, cancelBtn]), [\n  FormControl(\"Title\", Input(\"editTitle\", \"\", \"text\", {required: true}, $editTitle)),\n  FormControl(\"Priority\", Select(\"editPriority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $editPriority))\n])\neditModal = Modal(\"Edit Ticket\", $showEdit, [editForm])\nroot = Stack([CardHeader(\"Tickets\"), createForm, tbl, editModal])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$title = \"\"\n$priority = \"medium\"\n$showEdit = false\n$editId = \"\"\n$editTitle = \"\"\n$editPriority = \"medium\"\ncreateResult = Mutation(\"create_ticket\", {title: $title, priority: $priority})\nupdateResult = Mutation(\"update_ticket\", {id: $editId, title: $editTitle, priority: $editPriority})\ntickets = Query(\"list_tickets\", {}, {rows: []})\ncreateBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title, $priority)]))\ncreateForm = Form(\"create\", createBtn, [\n  FormControl(\"Title\", Input(\"title\", \"Ticket title\", \"text\", {required: true}, $title)),\n  FormControl(\"Priority\", Select(\"priority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $priority))\n])\ntbl = Table([\n  Col(\"Title\", tickets.rows.title),\n  Col(\"Priority\", @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\", t.priority == \"high\" ? \"danger\" : \"neutral\"))),\n  Col(\"Edit\", @Each(tickets.rows, \"t\", Button(\"Edit\", Action([@Set($editId, t.id), @Set($editTitle, t.title), @Set($editPriority, t.priority), @Set($showEdit, true)]), \"secondary\", \"normal\", \"small\")))\n])\nsaveBtn = Button(\"Save\", Action([@Run(updateResult), @Run(tickets), @Set($showEdit, false)]), \"primary\")\ncancelBtn = Button(\"Cancel\", Action([@Set($showEdit, false)]), \"secondary\")\neditForm = Form(\"edit\", Buttons([saveBtn, cancelBtn]), [\n  FormControl(\"Title\", Input(\"editTitle\", \"\", \"text\", {required: true}, $editTitle)),\n  FormControl(\"Priority\", Select(\"editPriority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $editPriority))\n])\neditModal = Modal(\"Edit Ticket\", $showEdit, [editForm])\nroot = Stack([CardHeader(\"Tickets\"), createForm, tbl, editModal])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": "$title = \"\"\n$priority = \"medium\"\n$showEdit = false\n$editId = \"\"\n$editTitle = \"\"\n$editPriority = \"medium\"\ncreateResult = Mutation(\"create_ticket\", {title: $title, priority: $priority})\nupdateResult = Mutation(\"update_ticket\", {id: $editId, title: $editTitle, priority: $editPriority})\ntickets = Query(\"list_tickets\", {}, {rows: []})\ncreateBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title, $priority)]))\ncreateForm = Form(\"create\", createBtn, [\n  FormControl(\"Title\", Input(\"title\", \"Ticket title\", \"text\", {required: true}, $title)),\n  FormControl(\"Priority\", Select(\"priority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $priority))\n])\ntbl = Table([\n  Col(\"Title\", tickets.rows.title),\n  Col(\"Priority\", @Each(tickets.rows, \"t\", Tag(t.priority, null, \"sm\", t.priority == \"high\" ? \"danger\" : \"neutral\"))),\n  Col(\"Edit\", @Each(tickets.rows, \"t\", Button(\"Edit\", Action([@Set($editId, t.id), @Set($editTitle, t.title), @Set($editPriority, t.priority), @Set($showEdit, true)]), \"secondary\", \"normal\", \"small\")))\n])\nsaveBtn = Button(\"Save\", Action([@Run(updateResult), @Run(tickets), @Set($showEdit, false)]), \"primary\")\ncancelBtn = Button(\"Cancel\", Action([@Set($showEdit, false)]), \"secondary\")\neditForm = Form(\"edit\", Buttons([saveBtn, cancelBtn]), [\n  FormControl(\"Title\", Input(\"editTitle\", \"\", \"text\", {required: true}, $editTitle)),\n  FormControl(\"Priority\", Select(\"editPriority\", [SelectItem(\"low\", \"Low\"), SelectItem(\"medium\", \"Medium\"), SelectItem(\"high\", \"High\")], null, null, $editPriority))\n])\neditModal = Modal(\"Edit Ticket\", $showEdit, [editForm])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$days = \"7\"\nfilter = FormControl(\"Date Range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"14\", \"14 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))\nusage = Query(\"get_usage_metrics\", {days: $days}, {data: []})\nendpoints = Query(\"get_top_endpoints\", {days: $days}, {endpoints: []})\noverviewTab = TabItem(\"overview\", \"Overview\", [\n  LineChart(usage.data.day, [Series(\"Events\", usage.data.events)])\n])\nendpointsTab = TabItem(\"endpoints\", \"Top Endpoints\", [\n  Table([Col(\"Path\", endpoints.endpoints.path), Col(\"Requests\", endpoints.endpoints.requests, \"number\"), Col(\"Latency\", endpoints.endpoints.avgLatency, \"number\")])\n])\ntabs = Tabs([overviewTab, endpointsTab])\nroot = Stack([CardHeader(\"Dashboard\"), filter, tabs])\n",
+  "patch": "",
+  "out": {
+   "ok": "$days = \"7\"\nfilter = FormControl(\"Date Range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"14\", \"14 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))\nusage = Query(\"get_usage_metrics\", {days: $days}, {data: []})\nendpoints = Query(\"get_top_endpoints\", {days: $days}, {endpoints: []})\noverviewTab = TabItem(\"overview\", \"Overview\", [\n  LineChart(usage.data.day, [Series(\"Events\", usage.data.events)])\n])\nendpointsTab = TabItem(\"endpoints\", \"Top Endpoints\", [\n  Table([Col(\"Path\", endpoints.endpoints.path), Col(\"Requests\", endpoints.endpoints.requests, \"number\"), Col(\"Latency\", endpoints.endpoints.avgLatency, \"number\")])\n])\ntabs = Tabs([overviewTab, endpointsTab])\nroot = Stack([CardHeader(\"Dashboard\"), filter, tabs])\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$days = \"7\"\nfilter = FormControl(\"Date Range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"14\", \"14 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))\nusage = Query(\"get_usage_metrics\", {days: $days}, {data: []})\nendpoints = Query(\"get_top_endpoints\", {days: $days}, {endpoints: []})\noverviewTab = TabItem(\"overview\", \"Overview\", [\n  LineChart(usage.data.day, [Series(\"Events\", usage.data.events)])\n])\nendpointsTab = TabItem(\"endpoints\", \"Top Endpoints\", [\n  Table([Col(\"Path\", endpoints.endpoints.path), Col(\"Requests\", endpoints.endpoints.requests, \"number\"), Col(\"Latency\", endpoints.endpoints.avgLatency, \"number\")])\n])\ntabs = Tabs([overviewTab, endpointsTab])\nroot = Stack([CardHeader(\"Dashboard\"), filter, tabs])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": "$days = \"7\"\nfilter = FormControl(\"Date Range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"14\", \"14 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))\nusage = Query(\"get_usage_metrics\", {days: $days}, {data: []})\nendpoints = Query(\"get_top_endpoints\", {days: $days}, {endpoints: []})\noverviewTab = TabItem(\"overview\", \"Overview\", [\n  LineChart(usage.data.day, [Series(\"Events\", usage.data.events)])\n])\nendpointsTab = TabItem(\"endpoints\", \"Top Endpoints\", [\n  Table([Col(\"Path\", endpoints.endpoints.path), Col(\"Requests\", endpoints.endpoints.requests, \"number\"), Col(\"Latency\", endpoints.endpoints.avgLatency, \"number\")])\n])\ntabs = Tabs([overviewTab, endpointsTab])"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$days = \"7\"\ndata = Query(\"analytics\", {days: $days}, {rows: []})\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n",
+  "patch": "",
+  "out": {
+   "ok": "$days = \"7\"\ndata = Query(\"analytics\", {days: $days}, {rows: []})\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$days = \"7\"\ndata = Query(\"analytics\", {days: $days}, {rows: []})\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n",
+  "patch": "filter = null",
+  "out": {
+   "ok": "$days = \"7\"\ndata = Query(\"analytics\", {days: $days}, {rows: []})"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\n",
+  "patch": "createDone = createResult.status == \"success\" ? Callout(\"success\", \"Created\", \"Ticket added.\") : null\n",
+  "out": {
+   "ok": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\ncreateDone = createResult.status == \"success\" ? Callout(\"success\", \"Created\", \"Ticket added.\") : null"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "submitBtn = Button(\"Create\", Action([@Run(createResult), @Run(tickets), @Reset($title)]))\n",
+  "patch": "submitBtn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$days = \"7\"\n$title = \"\"\n$showEdit = false\n",
+  "patch": "filter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)\n",
+  "out": {
+   "ok": "$days = \"7\"\n$title = \"\"\n$showEdit = false\nfilter = Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$days = \"7\"\n$title = \"\"\n$showEdit = false\n",
+  "patch": "$showEdit = null",
+  "out": {
+   "ok": "$days = \"7\"\n$title = \"\""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "btn = Button(\"Show 30 days\", @Set($days, \"30\"))\n",
+  "patch": "",
+  "out": {
+   "ok": "btn = Button(\"Show 30 days\", @Set($days, \"30\"))\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "btn = Button(\"Show 30 days\", @Set($days, \"30\"))\n",
+  "patch": "btn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$showHelp = false\nhelpBtn = Button(\"Help\", @Set($showHelp, true))\nhelp = $showHelp ? Callout(\"info\", \"Tip\", \"Pick a range to update the chart.\") : null\nroot = Stack([helpBtn, help])\n",
+  "patch": "header = CardHeader(\"Usage\")\n$days = \"7\"\nfilter = FormControl(\"Date range\", Select(\"days\", [SelectItem(\"7\", \"7 days\"), SelectItem(\"30\", \"30 days\")], null, null, $days))",
+  "out": {
+   "ok": "$showHelp = false\nhelpBtn = Button(\"Help\", @Set($showHelp, true))\nhelp = $showHelp ? Callout(\"info\", \"Tip\", \"Pick a range to update the chart.\") : null\nroot = Stack([helpBtn, help])\n$days = \"7\""
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$showHelp = false\nhelpBtn = Button(\"Help\", @Set($showHelp, true))\nhelp = $showHelp ? Callout(\"info\", \"Tip\", \"Pick a range to update the chart.\") : null\nroot = Stack([helpBtn, help])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": "$showHelp = false\nhelpBtn = Button(\"Help\", @Set($showHelp, true))\nhelp = $showHelp ? Callout(\"info\", \"Tip\", \"Pick a range to update the chart.\") : null"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "$compact = false\nroot = $compact ? compactView : fullView\ncompactView = TextContent(\"3 open\")\nfullView = Card([TextContent(\"3 open tickets\")])\n",
+  "patch": "page = Card([title])\n",
+  "out": {
+   "ok": "$compact = false\nroot = $compact ? compactView : fullView\ncompactView = TextContent(\"3 open\")\nfullView = Card([TextContent(\"3 open tickets\")])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "$compact = false\nroot = $compact ? compactView : fullView\ncompactView = TextContent(\"3 open\")\nfullView = Card([TextContent(\"3 open tickets\")])\n",
+  "patch": "fullView = null",
+  "out": {
+   "ok": "$compact = false\nroot = $compact ? compactView : fullView\ncompactView = TextContent(\"3 open\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about this order\"))\nsaveBtn = Button(\"Save\", Action([@Run(save), @Run(orders), @Reset($note)]))\n",
+  "patch": "root = Card([title])\ntitle = TextContent(\"Order 42\")\n]]>openui:context",
+  "out": {
+   "ok": "root = Card([title])\ntitle = TextContent(\"Order 42\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about this order\"))\nsaveBtn = Button(\"Save\", Action([@Run(save), @Run(orders), @Reset($note)]))\n",
+  "patch": "saveBtn = null",
+  "out": {
+   "ok": "askBtn = Button(\"Tell me more\", @ToAssistant(\"Tell me more about this order\"))"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "h1 = Header(\"Dashboard\", \"Overview\")\n",
+  "patch": "h1 = Header(\"Dashboard\")\n",
+  "out": {
+   "ok": "h1 = Header(\"Dashboard\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "h1 = Header(\"Dashboard\", \"Overview\")\n",
+  "patch": "h1 = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Root([nav, dashboard])\nnav  = Navbar(\"Acme Corp\", [link1, link2])\nlink1 = Link(\"Home\", \"/\")\nlink2 = Link(\"Settings\", \"/settings\")\n\ndashboard = Section([kpi_row, main_chart])\nkpi_row   = Grid([stat1, stat2])\nstat1     = StatCard(\"Revenue\", \"$1.2M\", \"up\")\nstat2     = StatCard(\"Users\", \"450k\", \"flat\")\n\nmain_chart = LineChart(\n  [\"Mon\", \"Tue\", \"Wed\"],\n  [Series(\"Visits\", [100, 450, 320])]\n)\n",
+  "patch": "tbl = Table([Col(\"Title\", data.rows.title)])   // plucks title from each row\nkpi = TextContent(\"\" + data.total)              // access a single field\n",
+  "out": {
+   "ok": "root = Root([nav, dashboard])\nnav  = Navbar(\"Acme Corp\", [link1, link2])\nlink1 = Link(\"Home\", \"/\")\nlink2 = Link(\"Settings\", \"/settings\")\ndashboard = Section([kpi_row, main_chart])\nkpi_row   = Grid([stat1, stat2])\nstat1     = StatCard(\"Revenue\", \"$1.2M\", \"up\")\nstat2     = StatCard(\"Users\", \"450k\", \"flat\")\nmain_chart = LineChart(\n  [\"Mon\", \"Tue\", \"Wed\"],\n  [Series(\"Visits\", [100, 450, 320])]\n)"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "result = Mutation(\"tool_name\", {title: $title})\n",
+  "patch": "",
+  "out": {
+   "ok": "result = Mutation(\"tool_name\", {title: $title})\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "result = Mutation(\"tool_name\", {title: $title})\n",
+  "patch": "result = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "OPENUI_TELEMETRY_DISABLED=1 pnpm install\n",
+  "patch": "",
+  "out": {
+   "ok": "OPENUI_TELEMETRY_DISABLED=1 pnpm install\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "OPENUI_TELEMETRY_DISABLED=1 pnpm install\n",
+  "patch": "OPENUI_TELEMETRY_DISABLED = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "// Schema: z.object({ title: z.string(), subtitle: z.string() })\n\n// Wrong: 3 args for a 2-prop schema\nh1 = Header(\"Title\", \"Sub\", \"extra\")\n\n// Correct\nh1 = Header(\"Title\", \"Sub\")\n",
+  "patch": "text = Paragraph(\"Hello world\")\n\n// Correct: use the registered name",
+  "out": {
+   "ok": "h1 = Header(\"Title\", \"Sub\")\ntext = Paragraph(\"Hello world\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "// Schema: z.object({ title: z.string(), subtitle: z.string() })\n\n// Wrong: 3 args for a 2-prop schema\nh1 = Header(\"Title\", \"Sub\", \"extra\")\n\n// Correct\nh1 = Header(\"Title\", \"Sub\")\n",
+  "patch": "h1 = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "// Wrong\ncount = Count(items)\n\n// Correct\ncount = @Count(items)\n",
+  "patch": "tbl = Table([Col(\"Title\", Query(\"list\", {}).rows.title)])\n\n// Correct: Query as a separate statement",
+  "out": {
+   "ok": "count = @Count(items)\ntbl = Table([Col(\"Title\", Query(\"list\", {}).rows.title)])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "// Wrong\ncount = Count(items)\n\n// Correct\ncount = @Count(items)\n",
+  "patch": "count = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "copyBtn = Button(\"Copy\", @CopyToClipboard(order.id))\n",
+  "patch": "root = Card([title])\ntitle = TextContent(\"Order 42\")\n]]>openui:context",
+  "out": {
+   "ok": "root = Card([title])\ntitle = TextContent(\"Order 42\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "copyBtn = Button(\"Copy\", @CopyToClipboard(order.id))\n",
+  "patch": "copyBtn = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "]]>openui:content\nroot = A()\n]]>open",
+  "patch": "",
+  "out": {
+   "ok": "]]>openui:content\nroot = A()\n]]>open"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = B()",
+  "patch": "",
+  "out": {
+   "ok": "root = B()"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = B()",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = ObjBox({ author: null, views: 3 })",
+  "patch": "",
+  "out": {
+   "ok": "root = ObjBox({ author: null, views: 3 })"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = ObjBox({ author: null, views: 3 })",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = ReqScalar()",
+  "patch": "",
+  "out": {
+   "ok": "root = ReqScalar()"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = ReqScalar()",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = ReqScalar(5)",
+  "patch": "",
+  "out": {
+   "ok": "root = ReqScalar(5)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = ReqScalar(5)",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = NestDefBox({ retries: 2 })",
+  "patch": "",
+  "out": {
+   "ok": "root = NestDefBox({ retries: 2 })"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = NestDefBox({ retries: 2 })",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = AnyBox({ anything: true })",
+  "patch": "",
+  "out": {
+   "ok": "root = AnyBox({ anything: true })"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = AnyBox({ anything: true })",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = ObjBox({ views: 3 ",
+  "patch": "Hello // World\nhttps://example.com/\n\")",
+  "out": {
+   "ok": "root = ObjBox({ views: 3 "
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = ObjBox({ views: 3 ",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "Here's the code:\n\n```js\nroot = Title(\"hello\")\n```",
+  "patch": "a = Title(\"x\")\na = Title(\"y\")\n",
+  "out": {
+   "ok": "a = Title(\"x\")\na = Title(\"y\")"
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([a])\\na = Title(\"x\")\\n",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([a])\\na = Title(\"x\")\\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([a])\\na = Title(\"x\")\\n",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "a = Title(\"y",
+  "patch": "",
+  "out": {
+   "ok": "a = Title(\"y"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "a = Title(\"y",
+  "patch": "a = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([tbl])\n",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([tbl])\n"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([tbl])\n",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([null, null])",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([null, null])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([null, null])",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Table(null, [[1, 2]])",
+  "patch": "",
+  "out": {
+   "ok": "root = Table(null, [[1, 2]])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Table(null, [[1, 2]])",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Title(($a + $b) * $c)",
+  "patch": "",
+  "out": {
+   "ok": "root = Title(($a + $b) * $c)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Title(($a + $b) * $c)",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Title(!$flag)",
+  "patch": "",
+  "out": {
+   "ok": "root = Title(!$flag)"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Title(!$flag)",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Text({title: \"Recipe\", steps: [\"Boil\", null]})",
+  "patch": "",
+  "out": {
+   "ok": "root = Text({title: \"Recipe\", steps: [\"Boil\", null]})"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Text({title: \"Recipe\", steps: [\"Boil\", null]})",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Text(@Percent(1",
+  "patch": "$ingredients = [\"500 g (about 1 lb) ground beef\", \"12 small tortillas or taco shells\", \"1 packet taco seasoning (about 28 g / 1 oz)\", \"1 small head lettuce\", \"2 medium tomatoes\", \"1 small onion\", \"150 g (about 1½ cups) shredded cheddar\", \"2 avocados\", \"200 g (about ¾ cup) salsa\", \"150 g (about ⅔ cup) sour cream\", \"2 limes\"]\n$checked = []\n$dishes = [{name: \"Lemon chicken pasta\", time: \"30 minutes\"}, {name: \"Chickpea and spinach curry\", time: \"35 minutes\"}]",
+  "out": {
+   "ok": "root = Text(@Percent(1\n$ingredients = [\"500 g (about 1 lb) ground beef\", \"12 small tortillas or taco shells\", \"1 packet taco seasoning (about 28 g / 1 oz)\", \"1 small head lettuce\", \"2 medium tomatoes\", \"1 small onion\", \"150 g (about 1½ cups) shredded cheddar\", \"2 avocados\", \"200 g (about ¾ cup) salsa\", \"150 g (about ⅔ cup) sour cream\", \"2 limes\"]\n$checked = []\n$dishes = [{name: \"Lemon chicken pasta\", time: \"30 minutes\"}, {name: \"Chickpea and spinach curry\", time: \"35 minutes\"}]"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Text(@Percent(1",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Text(\"A trailing backslash: \\\")",
+  "patch": "",
+  "out": {
+   "ok": "root = Text(\"A trailing backslash: \\\")"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Text(\"A trailing backslash: \\\")",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ },
+ {
+  "origin": "pair",
+  "existing": "root = Stack([t, b])",
+  "patch": "",
+  "out": {
+   "ok": "root = Stack([t, b])"
+  }
+ },
+ {
+  "origin": "delete",
+  "existing": "root = Stack([t, b])",
+  "patch": "root = null",
+  "out": {
+   "ok": ""
+  }
+ }
+]

@@ -1,0 +1,193 @@
+[
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "required": true
+  },
+  "value": "",
+  "out": {
+   "ok": "This field is required"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "required": true
+  },
+  "value": [],
+  "out": {
+   "ok": "This field is required"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "required": true
+  },
+  "value": "x",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "email": true
+  },
+  "value": "a@b.co",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "email": true
+  },
+  "value": "a b@c.d",
+  "out": {
+   "ok": "Please enter a valid email"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "email": true
+  },
+  "value": "",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "url": true
+  },
+  "value": "https://openui.com/x",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "url": true
+  },
+  "value": "openui.com",
+  "out": {
+   "ok": "Please enter a valid URL"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "numeric": true
+  },
+  "value": "12abc",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "numeric": true
+  },
+  "value": "abc",
+  "out": {
+   "ok": "Must be a number"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "numeric": true
+  },
+  "value": 3,
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "minLength": 3
+  },
+  "value": "ab",
+  "out": {
+   "ok": "Must be at least 3 characters"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "minLength": 3
+  },
+  "value": [],
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "maxLength": 3
+  },
+  "value": "abcd",
+  "out": {
+   "ok": "Must be no more than 3 characters"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "min": 5
+  },
+  "value": 4,
+  "out": {
+   "ok": "Must be at least 5"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "max": 5
+  },
+  "value": 5,
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "pattern": "^[A-Z]{2}\\d{3}$"
+  },
+  "value": "AB123",
+  "out": {
+   "ok": null
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "pattern": "^[A-Z]{2}\\d{3}$"
+  },
+  "value": "ab123",
+  "out": {
+   "ok": "Invalid format"
+  }
+ },
+ {
+  "origin": "state/005-validation-rules/validation.json",
+  "rules": {
+   "required": true,
+   "email": true
+  },
+  "value": "nope",
+  "out": {
+   "ok": "Please enter a valid email"
+  }
+ }
+]

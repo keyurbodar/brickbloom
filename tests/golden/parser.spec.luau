@@ -1,0 +1,10 @@
+local G = require("../support/golden")
+local Fixture = require("../support/fixture-library")
+return function(it)
+	it("parse matches lang-core", function()
+		local P = require("../../src/OpenUI/lang/parser/parser")
+		G.run("parser", G.load("parser"), function(c)
+			return G.check(c.out, function() return P.createParser(Fixture.schema, Fixture.root).parse(c.src) end)
+		end)
+	end)
+end

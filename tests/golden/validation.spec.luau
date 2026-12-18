@@ -1,0 +1,10 @@
+local G = require("../support/golden")
+local Js = require("../../src/OpenUI/lang/js")
+return function(it)
+	it("validate matches lang-core", function()
+		local V = require("../../src/OpenUI/lang/utils/validation")
+		G.run("validation", G.load("validation"), function(c)
+			return G.check(c.out, function() return Js.coalesce(V.validate(c.value, V.parseStructuredRules(c.rules)), Js.null) end)
+		end)
+	end)
+end

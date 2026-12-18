@@ -1,0 +1,18 @@
+local G = require("../support/golden")
+return function(it)
+	local cases = G.load("statements")
+	it("autoClose matches lang-core", function()
+		local S = require("../../src/OpenUI/lang/parser/statements")
+		G.run("autoClose", cases, function(c)
+			return G.check(c.autoClose, function() return S.autoClose(c.src) end)
+		end)
+	end)
+	it("split matches lang-core", function()
+		local S = require("../../src/OpenUI/lang/parser/statements")
+		local Lexer = require("../../src/OpenUI/lang/parser/lexer")
+		G.run("split", cases, function(c)
+			if c.split.ok then G.convertOffsets(c.split.ok, G.utf16ToByte(c.src)) end
+			return G.check(c.split, function() return S.split(Lexer.tokenize(c.src)) end)
+		end)
+	end)
+end

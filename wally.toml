@@ -1,0 +1,8 @@
+[package]
+name = "keyur/openui"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+license = "MIT"
+description = "Stream OpenUI Lang into native Roblox UI"
+exclude = ["tests", "tools", "relay", "openui", "reference", "examples"]
