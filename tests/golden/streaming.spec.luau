@@ -10,12 +10,18 @@ return function(it)
 				p.push(chunk, i == #c.chunks)
 				local want = c.results[r]
 				if want and want.after == i - 1 then
-					local diff = G.check({ ok = want.out }, function() return p.getResult() end)
-					if diff then return "after chunk " .. (i - 1) .. ": " .. diff end
+					local diff = G.check({ ok = want.out }, function()
+						return p.getResult()
+					end)
+					if diff then
+						return "after chunk " .. (i - 1) .. ": " .. diff
+					end
 					r += 1
 				end
 			end
-			return G.check(c.final, function() return p.getResult(true) end)
+			return G.check(c.final, function()
+				return p.getResult(true)
+			end)
 		end)
 	end)
 end

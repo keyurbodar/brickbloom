@@ -72,7 +72,10 @@ end
 print(string.format("%d passed, %d failed", passed, failed))
 if jsonPath ~= nil then
 	local serde = require("@lune/serde")
-	fs.writeFile(jsonPath, serde.encode("json", { results = results, passed = passed, failed = failed }) .. "\n")
+	fs.writeFile(
+		jsonPath,
+		serde.encode("json", { results = results, passed = passed, failed = failed }) .. "\n"
+	)
 end
 if failed > 0 then
 	process.exit(1)

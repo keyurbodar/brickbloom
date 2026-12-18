@@ -68,7 +68,12 @@ local checks = {
 print("[smoke] isStudio=" .. tostring(checks.isStudio))
 print("[smoke] frame.AbsoluteSize=" .. frame.AbsoluteSize.X .. "x" .. frame.AbsoluteSize.Y)
 print("[smoke] label.AbsoluteSize=" .. label.AbsoluteSize.X .. "x" .. label.AbsoluteSize.Y)
-print("[smoke] layout.AbsoluteContentSize=" .. layout.AbsoluteContentSize.X .. "x" .. layout.AbsoluteContentSize.Y)
+print(
+	"[smoke] layout.AbsoluteContentSize="
+		.. layout.AbsoluteContentSize.X
+		.. "x"
+		.. layout.AbsoluteContentSize.Y
+)
 
 gui:Destroy()
 

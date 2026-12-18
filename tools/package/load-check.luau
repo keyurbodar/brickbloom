@@ -301,7 +301,6 @@ local function scanSource(source: string): ({ RequireRef }, { LuneRef })
 				lastIdent = word
 				i = j
 			end
-
 		else
 			if not c:match("%s") then
 				lastIdent = ""
@@ -558,13 +557,7 @@ for _, root in roots do
 	print(string.format("[load-check] root instance: %s %q", root.ClassName, root.Name))
 end
 print(string.format("[load-check] modules: %d", #modules))
-print(
-	string.format(
-		"[load-check] require calls: %d resolved, %d unresolved",
-		resolvedCount,
-		#unresolved
-	)
-)
+print(string.format("[load-check] require calls: %d resolved, %d unresolved", resolvedCount, #unresolved))
 
 print(string.format("[load-check] unresolved requires: %d", #unresolved))
 for _, issue in unresolved do

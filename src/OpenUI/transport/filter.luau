@@ -107,11 +107,8 @@ local function scanStringSpans(text: string): { { start: number, stop: number } 
 			local stop = math.min(i, n)
 			table.insert(spans, { start = start, stop = stop })
 			i = stop
-		elseif c == "#" then
-			while i < n and string.sub(text, i + 1, i + 1) ~= "\n" do
-				i += 1
-			end
-		elseif c == "/" and i + 1 < n and string.sub(text, i + 2, i + 2) == "/" then
+		elseif c == "#" or (c == "/" and i + 1 < n and string.sub(text, i + 2, i + 2) == "/") then
+			-- A comment runs to the end of the line.
 			while i < n and string.sub(text, i + 1, i + 1) ~= "\n" do
 				i += 1
 			end
@@ -388,16 +385,11 @@ local function completedPrefixLength(buffer: string): number
 		end
 
 		local c = charAt(buffer, i)
-		if c == " " or c == "\t" or c == "\r" then
-			i += 1
-		elseif c == '"' or c == "'" then
+		if c == '"' or c == "'" then
 			inString = c
 			i += 1
-		elseif c == "#" then
-			while i < n and charAt(buffer, i) ~= "\n" do
-				i += 1
-			end
-		elseif c == "/" and charAt(buffer, i + 1) == "/" then
+		elseif c == "#" or (c == "/" and charAt(buffer, i + 1) == "/") then
+			-- A comment runs to the end of the line.
 			while i < n and charAt(buffer, i) ~= "\n" do
 				i += 1
 			end

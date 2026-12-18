@@ -179,7 +179,7 @@ local function makeSynthetic(specName: string): { name: string, text: string, by
 	for i = 1, 40 do
 		groupRefs[i] = "group" .. i
 	end
-	add('nestedWrapper = Stack([' .. table.concat(groupRefs, ", ") .. '], "column")')
+	add("nestedWrapper = Stack([" .. table.concat(groupRefs, ", ") .. '], "column")')
 	for i = 1, 40 do
 		add(('group%d = Stack([leaf%d], "row")'):format(i, i))
 	end
@@ -423,10 +423,15 @@ end
 EvaluateTree.evaluateRoot =
 	wrapTimed("evaluateRoot", "runtime/evaluate-tree.luau", "evaluateRoot", originals.evaluateRoot)
 
-EvaluateProp.evaluatePropCore =
-	wrapTimed("evaluatePropCore", "runtime/evaluate-prop.luau", "evaluatePropCore", originals.evaluatePropCore)
+EvaluateProp.evaluatePropCore = wrapTimed(
+	"evaluatePropCore",
+	"runtime/evaluate-prop.luau",
+	"evaluatePropCore",
+	originals.evaluatePropCore
+)
 
-Evaluator.evaluate = wrapTimed("evaluator.evaluate", "runtime/evaluator.luau", "evaluate", originals.evaluatorEvaluate)
+Evaluator.evaluate =
+	wrapTimed("evaluator.evaluate", "runtime/evaluator.luau", "evaluate", originals.evaluatorEvaluate)
 
 Js.clone = wrapTimed("js.clone", "js.luau", "clone", originals.jsClone)
 Js.entries = wrapTimed("js.entries", "js.luau", "entries", originals.jsEntries)
@@ -548,15 +553,21 @@ out("# Brickbloom streaming benchmark")
 out()
 out("Run: `~/.rokit/bin/lune run tools/bench/stream`")
 out()
-out(string.format(
-	"Inputs: %d Brickbloom examples + a synthetic 300-statement program (200-row table, 40 nested stack groups).",
-	#inputs - 1
-))
-out(string.format(
-	"Each run streams a fresh runtime through `render(response, true)` + `commit()` per chunk, then one final `render(response, false)` + `commit()`. %d runs per row; table reports the median.",
-	RUNS
-))
-out("Timing uses `os.clock()`. `Total ms` includes all streaming chunks plus the final render. Allocations are the sum of positive `collectgarbage(\"count\")` deltas (Lune exposes no GC controls); this approximates allocation volume in MB.")
+out(
+	string.format(
+		"Inputs: %d Brickbloom examples + a synthetic 300-statement program (200-row table, 40 nested stack groups).",
+		#inputs - 1
+	)
+)
+out(
+	string.format(
+		"Each run streams a fresh runtime through `render(response, true)` + `commit()` per chunk, then one final `render(response, false)` + `commit()`. %d runs per row; table reports the median.",
+		RUNS
+	)
+)
+out(
+	'Timing uses `os.clock()`. `Total ms` includes all streaming chunks plus the final render. Allocations are the sum of positive `collectgarbage("count")` deltas (Lune exposes no GC controls); this approximates allocation volume in MB.'
+)
 out()
 
 local function addTable(chunkSize: number)
@@ -566,18 +577,20 @@ local function addTable(chunkSize: number)
 	out("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
 	for _, input in inputs do
 		local row = results[chunkSize][input.name]
-		out(string.format(
-			"| %s | %d | %d | %.3f | %.3f | %.3f | %.3f | %.3f | %.2f |",
-			row.name,
-			row.bytes,
-			row.chunks,
-			row.meanMs,
-			row.p95Ms,
-			row.maxMs,
-			row.totalMs,
-			row.finalMs,
-			row.allocMB
-		))
+		out(
+			string.format(
+				"| %s | %d | %d | %.3f | %.3f | %.3f | %.3f | %.3f | %.2f |",
+				row.name,
+				row.bytes,
+				row.chunks,
+				row.meanMs,
+				row.p95Ms,
+				row.maxMs,
+				row.totalMs,
+				row.finalMs,
+				row.allocMB
+			)
+		)
 	end
 	out()
 end
@@ -586,18 +599,16 @@ for _, chunkSize in CHUNK_SIZES do
 	addTable(chunkSize)
 end
 
-out(string.format(
-	"## Profile: %s (%d-byte chunks)",
-	slowestInput.name,
-	slowestChunkSize
-))
+out(string.format("## Profile: %s (%d-byte chunks)", slowestInput.name, slowestChunkSize))
 out()
-out(string.format(
-	"One profiled pass, total %.3f ms (final render %.3f ms, append %.3f ms). Module tables were wrapped only in this script and restored afterwards; instrumentation overhead is included.",
-	profileTotals.totalMs,
-	profileTotals.finalMs,
-	profileTotals.appendMs
-))
+out(
+	string.format(
+		"One profiled pass, total %.3f ms (final render %.3f ms, append %.3f ms). Module tables were wrapped only in this script and restored afterwards; instrumentation overhead is included.",
+		profileTotals.totalMs,
+		profileTotals.finalMs,
+		profileTotals.appendMs
+	)
+)
 out()
 out("| Phase | ms | Share |")
 out("| --- | ---: | ---: |")
@@ -613,17 +624,19 @@ out("| # | File:Function | Calls | Exclusive ms | Exclusive share | Inclusive ms
 out("| ---: | --- | ---: | ---: | ---: | ---: | ---: |")
 for i = 1, math.min(3, #orderedStats) do
 	local s = orderedStats[i]
-	out(string.format(
-		"| %d | `src/OpenUI/lang/%s:%s` | %d | %.3f | %.1f%% | %.3f | %.1f%% |",
-		i,
-		s.file,
-		s.fn,
-		s.calls,
-		ms(s.exclusive),
-		pct(s.exclusive),
-		ms(s.inclusive),
-		pct(s.inclusive)
-	))
+	out(
+		string.format(
+			"| %d | `src/OpenUI/lang/%s:%s` | %d | %.3f | %.1f%% | %.3f | %.1f%% |",
+			i,
+			s.file,
+			s.fn,
+			s.calls,
+			ms(s.exclusive),
+			pct(s.exclusive),
+			ms(s.inclusive),
+			pct(s.inclusive)
+		)
+	)
 end
 out()
 out("### All instrumented functions")
@@ -631,16 +644,18 @@ out()
 out("| File:Function | Calls | Exclusive ms | Exclusive share | Inclusive ms | Inclusive share |")
 out("| --- | ---: | ---: | ---: | ---: | ---: |")
 for _, s in orderedStats do
-	out(string.format(
-		"| `src/OpenUI/lang/%s:%s` | %d | %.3f | %.1f%% | %.3f | %.1f%% |",
-		s.file,
-		s.fn,
-		s.calls,
-		ms(s.exclusive),
-		pct(s.exclusive),
-		ms(s.inclusive),
-		pct(s.inclusive)
-	))
+	out(
+		string.format(
+			"| `src/OpenUI/lang/%s:%s` | %d | %.3f | %.1f%% | %.3f | %.1f%% |",
+			s.file,
+			s.fn,
+			s.calls,
+			ms(s.exclusive),
+			pct(s.exclusive),
+			ms(s.inclusive),
+			pct(s.inclusive)
+		)
+	)
 end
 out()
 
