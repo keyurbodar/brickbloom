@@ -202,7 +202,8 @@ end
 
 -- ── Factory ──────────────────────────────────────────────────────────────────
 
-local function createQueryManager(toolProvider: ToolProvider?): QueryManager
+local function createQueryManager(toolProvider: ToolProvider?, options: { task: any? }?): QueryManager
+	local TaskLib: any = if options ~= nil and options.task ~= nil then options.task else Task
 	local queries: { [string]: any } = {}
 	local queryOrder: { string } = {}
 	local mutations: { [string]: any } = {}
@@ -249,7 +250,7 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 			if handle.cancelled then
 				return
 			end
-			handle.thread = Task.delay(seconds, function()
+			handle.thread = TaskLib.delay(seconds, function()
 				if handle.cancelled then
 					return
 				end
@@ -270,8 +271,8 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 		handle.cancelled = true
 		local threadHandle = handle.thread
 		handle.thread = nil
-		if threadHandle ~= nil and not handle.running and Task.cancel ~= nil then
-			pcall(Task.cancel, threadHandle)
+		if threadHandle ~= nil and not handle.running and TaskLib.cancel ~= nil then
+			pcall(TaskLib.cancel, threadHandle)
 		end
 	end
 
@@ -454,7 +455,7 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 				current.needsRefetch = false
 				local nextKey = current.cacheKey
 				local sid = statementId
-				Task.spawn(function()
+				TaskLib.spawn(function()
 					executeFetch(nextKey, sid)
 				end)
 			end
@@ -663,7 +664,7 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 			if toolProvider and not settled and (entry == nil or not entry.inFlight) then
 				local sid = node.statementId
 				local key = cacheKey
-				Task.spawn(function()
+				TaskLib.spawn(function()
 					executeFetch(key, sid)
 				end)
 			end
@@ -684,7 +685,7 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 						local currentEntry = cache[capturedQ.cacheKey]
 						if currentEntry == nil or not currentEntry.inFlight then
 							local key = capturedQ.cacheKey
-							Task.spawn(function()
+							TaskLib.spawn(function()
 								executeFetch(key, sid)
 							end)
 						end
@@ -801,7 +802,7 @@ local function createQueryManager(toolProvider: ToolProvider?): QueryManager
 				else
 					local key = q.cacheKey
 					local id = sid
-					Task.spawn(function()
+					TaskLib.spawn(function()
 						executeFetch(key, id)
 					end)
 				end

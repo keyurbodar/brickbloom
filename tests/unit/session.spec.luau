@@ -3,6 +3,7 @@
 -- reconciler -> real instances (wrapped by the mock proxy only for signals, which Lune lacks).
 
 local T = require("../t")
+local FakeTask = require("../support/fake-task")
 local Js = require("../../src/OpenUI/lang/js")
 local Library = require("../../src/OpenUI/lang/library")
 local V = require("../../src/OpenUI/render/vnode")
@@ -198,6 +199,10 @@ local function makeHost()
 		defer = function(fn: () -> ())
 			fn()
 		end,
+		clock = function()
+			return 0
+		end,
+		task = FakeTask.new(),
 	}
 	return host
 end

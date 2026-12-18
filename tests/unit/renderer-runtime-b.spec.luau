@@ -1,7 +1,7 @@
 local T = require("../t")
 local Js = require("../../src/OpenUI/lang/js")
 local Json = require("../../src/OpenUI/lang/json")
-local Task = require("../../src/OpenUI/lang/task")
+local FakeTask = require("../support/fake-task")
 local Runtime = require("../../src/OpenUI/lang/runtime/runtime")
 local FixtureLibrary = require("../support/fixture-library")
 local Reactive = require("../../src/OpenUI/lang/reactive")
@@ -78,18 +78,20 @@ local function listContains(list: { string }, value: string): boolean
 	return false
 end
 
+local scheduler = FakeTask.new()
+
 local function waitFor(predicate: () -> boolean, label: string?)
 	for _ = 1, 100 do
+		scheduler:flush()
 		if predicate() then
 			return
 		end
-		Task.wait()
 	end
 	error("waitFor timed out: " .. (label or ""), 0)
 end
 
 local function flush()
-	Task.wait()
+	scheduler:flush()
 end
 
 local function create(callbacks: any?, tools: any?, initialState: any?): any
@@ -97,6 +99,7 @@ local function create(callbacks: any?, tools: any?, initialState: any?): any
 	tools = tools or {}
 	return Runtime.createRendererRuntime({
 		library = library,
+		task = scheduler,
 		initialState = function()
 			return initialState
 		end,
@@ -132,7 +135,7 @@ local function createHeadlessRenderer(callbacks: any): any
 			return
 		end
 		state.pending = true
-		Task.defer(function()
+		scheduler.defer(function()
 			state.pending = false
 			if not state.ended and state.inputs ~= nil then
 				renderOnce()
@@ -155,6 +158,7 @@ local function createHeadlessRenderer(callbacks: any): any
 			state.mounted = false
 			local created = Runtime.createRendererRuntime({
 				library = nextLibrary,
+				task = scheduler,
 				initialState = function()
 					return state.inputs and state.inputs.initialState
 				end,
@@ -203,13 +207,10 @@ local function createHeadlessRenderer(callbacks: any): any
 		end,
 		settled = function()
 			for _ = 1, 100 do
-				if not state.pending then
-					Task.wait()
-				end
+				scheduler:flush()
 				if not state.pending then
 					break
 				end
-				Task.wait()
 			end
 		end,
 		unmount = function()
@@ -226,6 +227,14 @@ local function createHeadlessRenderer(callbacks: any): any
 end
 
 return function(it)
+	local run = it
+	it = function(name: string, fn: () -> ())
+		run(name, function()
+			scheduler = FakeTask.new()
+			fn()
+		end)
+	end
+
 	it("render is pure and memoized", function()
 		local onStateUpdateCalls = 0
 		local onStateUpdate = function()
@@ -843,7 +852,7 @@ return function(it)
 		local manager = msg.view().queryManager
 		for _ = 1, 5 do
 			msg.update(inputs({ response = program, toolProvider = provider() }))
-			Task.wait()
+			flush()
 		end
 		msg.settled()
 		T.ok(msg.view().queryManager == manager)
@@ -1088,7 +1097,7 @@ return function(it)
 
 		rt.render(COUNTER, false)
 		rt.setRenderError({}, { component = "Text", error = Js.Error("boom") })
-		Task.wait()
+		flush()
 		rt.commit()
 
 		for _, list in lists do
@@ -1279,7 +1288,7 @@ return function(it)
 		}))
 		msg.view().triggerAction("hi")
 		msg.runtime().retry()
-		Task.wait()
+		flush()
 		T.eq(actions, 0)
 		T.eq(salesCalls, 1)
 

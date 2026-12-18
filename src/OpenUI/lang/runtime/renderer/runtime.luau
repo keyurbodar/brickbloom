@@ -27,10 +27,6 @@ type RendererRuntime = Types.RendererRuntime
 type RendererTree = Types.RendererTree
 type RendererView = Types.RendererView
 
-local function scheduleMicrotask(fn: () -> ())
-	Task.defer(fn)
-end
-
 local function isNullish(v: any): boolean
 	return v == nil or v == Js.null
 end
@@ -91,6 +87,11 @@ local function queryErrorsOf(snapshot: any): { any }
 end
 
 local function createRendererRuntime(options: RendererOptions): RendererRuntime
+	local taskOption = options.task
+	local taskLib: any = if taskOption ~= nil then taskOption else Task
+	local function scheduleMicrotask(fn: () -> ())
+		taskLib.defer(fn)
+	end
 	local library = options.library
 	local function callbacks(): RendererCallbacks
 		local getCallbacks = options.callbacks
@@ -253,7 +254,10 @@ local function createRendererRuntime(options: RendererOptions): RendererRuntime
 			end
 		end
 		local queryManager = memo.queryManager({ dep(provider) }, function()
-			return QueryManager.createQueryManager(provider)
+			return QueryManager.createQueryManager(
+				provider,
+				if taskOption ~= nil then { task = taskOption } else nil
+			)
 		end)
 		local evaluationContext = memo.context({ queryManager }, function(): any
 			return {

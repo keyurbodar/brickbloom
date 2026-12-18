@@ -11,6 +11,8 @@ export type RendererOptions = {
 	toolProvider: (() -> any)?,
 	-- The app's callbacks, read on every call.
 	callbacks: (() -> RendererCallbacks)?,
+	-- Optional scheduler override for deterministic tests; defaults to the task library.
+	task: any?,
 }
 
 export type RendererCallbacks = {
