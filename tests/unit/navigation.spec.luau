@@ -445,7 +445,14 @@ return function(it)
 		local corner = image:FindFirstChildOfClass("UICorner")
 		T.eq(stroke.Color, theme.colors.accent)
 		T.eq(stroke.Thickness, theme.stroke.thick)
-		T.eq(corner.CornerRadius, UDim.new(0, theme.radius))
+		-- The ring sits just outside the control: offset by its thickness + 1 on every side.
+		local offset = theme.stroke.thick + 1
+		T.eq(image.Size.X.Scale, 1)
+		T.eq(image.Size.X.Offset, offset * 2)
+		T.eq(image.Size.Y.Offset, offset * 2)
+		T.eq(image.Position.X.Offset, -offset)
+		T.eq(image.Position.Y.Offset, -offset)
+		T.eq(corner.CornerRadius, UDim.new(0, theme.radius + offset))
 
 		local late = node("TextBox", { Selectable = true })
 		late.Parent = root

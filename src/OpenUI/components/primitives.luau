@@ -3,6 +3,7 @@
 --
 -- Props are semantic; all colours, fonts, sizes, radii and sounds come from the theme.
 
+local Contrast = require("../themes/contrast")
 local V = require("../render/vnode")
 local Icon = require("./icon")
 local Theme = require("../themes")
@@ -165,6 +166,42 @@ local function withWeight(font: Font, weight: any): Font
 end
 
 -- The standard Enter tween props: fade in and rise slightly over Quad Out.
+-- Gamepad focus: the theme's focus colour, else its text colour. Text is chosen to read on
+-- every surface of its theme, so the ring shows on panels and on tinted buttons alike
+-- (an accent colour vanishes on buttons filled with that same accent).
+function P.focusColor(theme: Theme.Theme): Color3
+	local color: any = theme.color
+	return color.focus or color.text
+end
+
+-- A tone's colour for text or icons drawn on `background` (default: the theme surface): the
+-- first of glow, fill, stroke that reads there, else its fill nudged until it does. `large` is for
+-- icons, bold and >=18px text (3:1); body text needs 4.5:1.
+function P.ink(theme: Theme.Theme, tone: any, background: Color3?, large: boolean?): Color3
+	local bg = background or theme.color.surface
+	local candidates: { Color3 } = {}
+	if type(tone) == "table" then
+		for _, key in { "glow", "fill", "stroke" } do
+			if typeof(tone[key]) == "Color3" then
+				table.insert(candidates, tone[key])
+			end
+		end
+	end
+	local minimum = if large then 3 else 4.5
+	for _, color in candidates do
+		if Contrast.ratio(color, bg) >= minimum then
+			return color
+		end
+	end
+	-- None reads as is: lighten or darken the tone's main colour just enough, keeping its hue
+	-- so "success" still looks green.
+	local base = if type(tone) == "table" and typeof(tone.fill) == "Color3" then tone.fill else candidates[1]
+	if base == nil then
+		return theme.color.text
+	end
+	return Contrast.ensure(base, bg, minimum)
+end
+
 function P.enter(theme: Theme.Theme): { [string]: any }
 	return {
 		Enter = {
@@ -596,6 +633,52 @@ local function attachPress(inst: any, theme: Theme.Theme)
 	end)
 end
 
+-- Gamepad and keyboard focus: thickens the control's UIStroke in the focus colour while it
+-- is the selected object. Disabled controls are left unselectable.
+function P.focusRing(theme: any, node: any, disabled: boolean): any
+	if disabled then
+		return node
+	end
+	local strokeInst: any = nil
+	local originalColor: any = nil
+	local originalThickness: any = nil
+	for _, child in node.children or {} do
+		if child.kind == "host" and child.class == "UIStroke" then
+			local childProps = child.props or {}
+			originalColor = childProps.Color
+			originalThickness = childProps.Thickness
+			local oldRef = childProps.Ref
+			childProps.Ref = function(inst: any)
+				strokeInst = inst
+				if oldRef ~= nil then
+					oldRef(inst)
+				end
+			end
+			break
+		end
+	end
+	node.props.Selectable = true
+	node.props["@SelectionGained"] = function()
+		if strokeInst == nil then
+			return
+		end
+		strokeInst.Color = P.focusColor(theme)
+		strokeInst.Thickness = theme.stroke.thick
+	end
+	node.props["@SelectionLost"] = function()
+		if strokeInst == nil then
+			return
+		end
+		if originalColor ~= nil then
+			strokeInst.Color = originalColor
+		end
+		if originalThickness ~= nil then
+			strokeInst.Thickness = originalThickness
+		end
+	end
+	return node
+end
+
 function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 	local options: any = opts or {}
 	local touch = ctx ~= nil and ctx.platform ~= nil and ctx.platform.touch == true
@@ -736,7 +819,7 @@ function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 		)
 	end
 
-	return V.h("TextButton", buttonProps, buttonChildren)
+	return P.focusRing(theme, V.h("TextButton", buttonProps, buttonChildren), disabled)
 end
 
 function P.divider(theme: Theme.Theme): any

@@ -2,6 +2,7 @@
 --!nolint DeprecatedApi
 -- Layout and Text component groups: vnode structure, theme tokens and interactions.
 
+local Contrast = require("../../src/OpenUI/themes/contrast")
 local T = require("../t")
 local V = require("../../src/OpenUI/render/vnode")
 
@@ -410,7 +411,10 @@ return function(it)
 		T.ok(string.find(label.props.Text, "<i>soft</i>", 1, true) ~= nil, "italic markdown rendered")
 		T.eq(label.props.TextSize, Theme.text.md)
 		T.eq(label.props.FontFace, Theme.font.body)
-		T.eq(label.props.TextColor3, Theme.tone.primary.glow or Theme.tone.primary.fill)
+		-- Primary blue, lightened just enough to read as body text on the surface.
+		local ink = label.props.TextColor3
+		T.ok(Contrast.ratio(ink, Theme.color.surface) >= 4.5, "tone text is readable")
+		T.ok(ink.B > ink.R and ink.B > ink.G, "tone text keeps its blue hue")
 		T.eq(label.props.TextWrapped, true)
 		T.ok(label.props.Enter ~= nil)
 

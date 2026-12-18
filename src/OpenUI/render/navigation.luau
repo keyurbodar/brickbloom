@@ -112,6 +112,17 @@ local function makeUDim2Scale(host: any, x: number, y: number): any
 	return { X = { Scale = x, Offset = 0 }, Y = { Scale = y, Offset = 0 } }
 end
 
+local function makeUDim2(host: any, xs: number, xo: number, ys: number, yo: number): any
+	local UDim2 = hostTable(host, "UDim2")
+	if UDim2 ~= nil then
+		local new = UDim2.new
+		if type(new) == "function" then
+			return new(xs, xo, ys, yo)
+		end
+	end
+	return { X = { Scale = xs, Offset = xo }, Y = { Scale = ys, Offset = yo } }
+end
+
 local function makeVector2(host: any, x: number, y: number): any
 	local Vector2 = hostTable(host, "Vector2")
 	if Vector2 ~= nil then
@@ -348,6 +359,12 @@ local function tableField(value: any, key: string): any
 end
 
 local function resolveAccent(host: any, theme: any): any
+	-- The focus ring follows P.focusColor: color.focus, else the text colour.
+	local colorTable = tableField(theme, "color")
+	local focus = tableField(colorTable, "focus") or tableField(colorTable, "text")
+	if focus ~= nil then
+		return focus
+	end
 	local colors = tableField(theme, "colors")
 	local accent = tableField(colors, "accent")
 	if accent ~= nil then
@@ -413,17 +430,22 @@ local function buildSelectionImage(host: any, theme: any): any
 	image.Name = "SelectionHighlight"
 	image.BackgroundTransparency = 1
 	image.BorderSizePixel = 0
-	image.Size = makeUDim2Scale(host, 1, 1)
+	-- The ring sits just outside the control, on the panel behind it, so it reads on filled
+	-- buttons whatever their colour (like a focus offset on the web).
+	local thickness = resolveStrokeThickness(theme)
+	local offset = thickness + 1
+	image.Size = makeUDim2(host, 1, offset * 2, 1, offset * 2)
+	image.Position = makeUDim2(host, 0, -offset, 0, -offset)
 	image.Active = false
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = resolveAccent(host, theme)
-	stroke.Thickness = resolveStrokeThickness(theme)
+	stroke.Thickness = thickness
 	stroke.ApplyStrokeMode = enumValue(host, "ApplyStrokeMode", "Border")
 	stroke.Parent = image
 
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = makeUDim(host, 0, resolveRadius(theme))
+	corner.CornerRadius = makeUDim(host, 0, resolveRadius(theme) + offset)
 	corner.Parent = image
 	return image
 end

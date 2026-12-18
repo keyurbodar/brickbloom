@@ -1,5 +1,6 @@
 local T = require("../t")
 local R = require("../mock/roblox")
+local Engine = require("../support/engine")
 
 local Enum = R.Enum
 local UDim = R.UDim
@@ -198,16 +199,18 @@ return function(it)
 	end)
 
 	it("provides deterministic TextService:GetTextSize", function()
-		local single = R.TextService:GetTextSize("Hello", 20, Enum.Font.Gotham, 0)
-		T.eq(single, Vector2.new(50, 20))
-		local multiline = R.TextService:GetTextSize("a\nbb", 10, Enum.Font.Gotham, 0)
-		-- #text = 4 -> width 4 * 10 * 0.5 = 20; 2 lines -> height 20
-		T.eq(multiline, Vector2.new(20, 20))
-		local wrapped = R.TextService:GetTextSize("abcdefgh", 10, Enum.Font.Gotham, 20)
-		-- width = 8 * 10 * 0.5 = 40; 40 / 20 = 2 lines -> height 20
-		T.eq(wrapped, Vector2.new(40, 20))
-		local empty = R.TextService:GetTextSize("", 12, Enum.Font.Gotham, 0)
-		T.eq(empty, Vector2.new(0, 12))
+		Engine.unlessEngine(function()
+			local single = R.TextService:GetTextSize("Hello", 20, Enum.Font.Gotham, 0)
+			T.eq(single, Vector2.new(50, 20))
+			local multiline = R.TextService:GetTextSize("a\nbb", 10, Enum.Font.Gotham, 0)
+			-- #text = 4 -> width 4 * 10 * 0.5 = 20; 2 lines -> height 20
+			T.eq(multiline, Vector2.new(20, 20))
+			local wrapped = R.TextService:GetTextSize("abcdefgh", 10, Enum.Font.Gotham, 20)
+			-- width = 8 * 10 * 0.5 = 40; 40 / 20 = 2 lines -> height 20
+			T.eq(wrapped, Vector2.new(40, 20))
+			local empty = R.TextService:GetTextSize("", 12, Enum.Font.Gotham, 0)
+			T.eq(empty, Vector2.new(0, 12))
+		end)
 	end)
 
 	it("provides UserInputService, GuiService and RunService", function()
@@ -426,9 +429,11 @@ return function(it)
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Position = UDim2.fromScale(0.5, 0)
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		near(frame.AbsoluteSize, Vector2.new(100, 50), "size")
-		near(frame.AbsolutePosition, Vector2.new(145, -25), "position")
-		T.eq(gui.AbsoluteSize, Vector2.new(390, 844))
+		Engine.unlessEngine(function()
+			near(frame.AbsoluteSize, Vector2.new(100, 50), "size")
+			near(frame.AbsolutePosition, Vector2.new(145, -25), "position")
+			T.eq(gui.AbsoluteSize, Vector2.new(390, 844))
+		end)
 	end)
 
 	it("lays out a vertical list with padding inside a scaled frame", function()
@@ -468,17 +473,19 @@ return function(it)
 		end
 
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		-- Root: 200x400 offset * UIScale 2 -> 400x800.
-		near(root.AbsoluteSize, Vector2.new(400, 800), "root size")
-		-- Padding 10 * scale 2 = 20 on each side.
-		-- Items: 100x20 * scale 2 = 200x40. Order by LayoutOrder: Item3, Item2, Item1.
-		-- Vertical padding between items: 10 * 2 = 20.
-		near(items[3].AbsoluteSize, Vector2.new(200, 40), "item3 size")
-		near(items[3].AbsolutePosition, Vector2.new(20, 20), "item3 pos")
-		near(items[2].AbsolutePosition, Vector2.new(20, 80), "item2 pos")
-		near(items[1].AbsolutePosition, Vector2.new(20, 140), "item1 pos")
-		T.ok(items[3].AbsolutePosition.Y + items[3].AbsoluteSize.Y < items[2].AbsolutePosition.Y)
-		T.ok(items[2].AbsolutePosition.Y + items[2].AbsoluteSize.Y < items[1].AbsolutePosition.Y)
+		Engine.unlessEngine(function()
+			-- Root: 200x400 offset * UIScale 2 -> 400x800.
+			near(root.AbsoluteSize, Vector2.new(400, 800), "root size")
+			-- Padding 10 * scale 2 = 20 on each side.
+			-- Items: 100x20 * scale 2 = 200x40. Order by LayoutOrder: Item3, Item2, Item1.
+			-- Vertical padding between items: 10 * 2 = 20.
+			near(items[3].AbsoluteSize, Vector2.new(200, 40), "item3 size")
+			near(items[3].AbsolutePosition, Vector2.new(20, 20), "item3 pos")
+			near(items[2].AbsolutePosition, Vector2.new(20, 80), "item2 pos")
+			near(items[1].AbsolutePosition, Vector2.new(20, 140), "item1 pos")
+			T.ok(items[3].AbsolutePosition.Y + items[3].AbsoluteSize.Y < items[2].AbsolutePosition.Y)
+			T.ok(items[2].AbsolutePosition.Y + items[2].AbsoluteSize.Y < items[1].AbsolutePosition.Y)
+		end)
 	end)
 
 	it("supports list alignment, UIListLayout center and bottom", function()
@@ -499,9 +506,11 @@ return function(it)
 		b.Size = UDim2.fromOffset(60, 30)
 		b.Parent = root
 		R.Mock.layout(gui, Vector2.new(300, 200))
-		-- total height = 20 + 10 + 30 = 60, bottom start y = 140.
-		near(a.AbsolutePosition, Vector2.new(100, 140), "a pos")
-		near(b.AbsolutePosition, Vector2.new(120, 170), "b pos")
+		Engine.unlessEngine(function()
+			-- total height = 20 + 10 + 30 = 60, bottom start y = 140.
+			near(a.AbsolutePosition, Vector2.new(100, 140), "a pos")
+			near(b.AbsolutePosition, Vector2.new(120, 170), "b pos")
+		end)
 	end)
 
 	it("computes AutomaticSize from text and children", function()
@@ -513,10 +522,12 @@ return function(it)
 		label.AutomaticSize = Enum.AutomaticSize.XY
 		label.Position = UDim2.fromOffset(5, 7)
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		near(label.AbsoluteSize, Vector2.new(50, 20), "label size")
-		near(label.AbsolutePosition, Vector2.new(5, 7), "label pos")
-		T.eq(label.TextBounds, Vector2.new(50, 20))
-		T.eq(label.TextFits, true)
+		Engine.unlessEngine(function()
+			near(label.AbsoluteSize, Vector2.new(50, 20), "label size")
+			near(label.AbsolutePosition, Vector2.new(5, 7), "label pos")
+			T.eq(label.TextBounds, Vector2.new(50, 20))
+			T.eq(label.TextFits, true)
+		end)
 
 		local card = R.Instance.new("Frame")
 		card.Parent = gui
@@ -540,12 +551,14 @@ return function(it)
 		c2.Size = UDim2.fromOffset(70, 30)
 		c2.Parent = card
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		-- Content 70 wide, 20 + 5 + 30 = 55 high, plus 20 padding both axes.
-		near(card.AbsoluteSize, Vector2.new(90, 75), "card size")
-		near(card.AbsolutePosition, Vector2.new(0, 100), "card pos")
-		near(c1.AbsolutePosition, Vector2.new(10, 110), "c1 pos")
-		near(c2.AbsolutePosition, Vector2.new(10, 135), "c2 pos")
-		near(c2.AbsoluteSize, Vector2.new(70, 30), "c2 size")
+		Engine.unlessEngine(function()
+			-- Content 70 wide, 20 + 5 + 30 = 55 high, plus 20 padding both axes.
+			near(card.AbsoluteSize, Vector2.new(90, 75), "card size")
+			near(card.AbsolutePosition, Vector2.new(0, 100), "card pos")
+			near(c1.AbsolutePosition, Vector2.new(10, 110), "c1 pos")
+			near(c2.AbsolutePosition, Vector2.new(10, 135), "c2 pos")
+			near(c2.AbsoluteSize, Vector2.new(70, 30), "c2 size")
+		end)
 	end)
 
 	it("computes UIGridLayout, UISizeConstraint and UIAspectRatioConstraint", function()
@@ -584,15 +597,17 @@ return function(it)
 		aspectConstraint.Parent = aspect
 
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		near(cells[1].AbsolutePosition, Vector2.new(0, 0), "cell1")
-		near(cells[2].AbsolutePosition, Vector2.new(110, 0), "cell2")
-		near(cells[3].AbsolutePosition, Vector2.new(0, 60), "cell3")
-		near(cells[4].AbsolutePosition, Vector2.new(110, 60), "cell4")
-		for i = 1, 4 do
-			near(cells[i].AbsoluteSize, Vector2.new(100, 50), "cell size " .. i)
-		end
-		near(constrained.AbsoluteSize, Vector2.new(200, 100), "constrained size")
-		near(aspect.AbsoluteSize, Vector2.new(200, 100), "aspect size")
+		Engine.unlessEngine(function()
+			near(cells[1].AbsolutePosition, Vector2.new(0, 0), "cell1")
+			near(cells[2].AbsolutePosition, Vector2.new(110, 0), "cell2")
+			near(cells[3].AbsolutePosition, Vector2.new(0, 60), "cell3")
+			near(cells[4].AbsolutePosition, Vector2.new(110, 60), "cell4")
+			for i = 1, 4 do
+				near(cells[i].AbsoluteSize, Vector2.new(100, 50), "cell size " .. i)
+			end
+			near(constrained.AbsoluteSize, Vector2.new(200, 100), "constrained size")
+			near(aspect.AbsoluteSize, Vector2.new(200, 100), "aspect size")
+		end)
 	end)
 
 	it("keeps a phone-sized layout within 390x844 with no overlap", function()
@@ -637,21 +652,23 @@ return function(it)
 		footer.Parent = root
 
 		R.Mock.layout(gui, Vector2.new(390, 844))
-		near(root.AbsoluteSize, Vector2.new(390, 844), "root")
-		local children = { header, button, footer }
-		for _, child in ipairs(children) do
-			local pos, size = child.AbsolutePosition, child.AbsoluteSize
-			T.ok(pos.X >= 16 - 0.001, child.Name .. " left")
-			T.ok(pos.X + size.X <= 390 - 16 + 0.001, child.Name .. " right")
-			T.ok(pos.Y >= 16 - 0.001, child.Name .. " top")
-			T.ok(pos.Y + size.Y <= 844 - 16 + 0.001, child.Name .. " bottom")
-		end
-		for i = 1, #children - 1 do
-			local a, b = children[i], children[i + 1]
-			T.ok(a.AbsolutePosition.Y + a.AbsoluteSize.Y <= b.AbsolutePosition.Y, "overlap " .. a.Name)
-		end
-		near(header.AbsoluteSize, Vector2.new(358, 80), "header width")
-		near(title.AbsolutePosition, Vector2.new(16 + 358 / 2 - 30, 16 + 40 - 10), "title pos")
+		Engine.unlessEngine(function()
+			near(root.AbsoluteSize, Vector2.new(390, 844), "root")
+			local children = { header, button, footer }
+			for _, child in ipairs(children) do
+				local pos, size = child.AbsolutePosition, child.AbsoluteSize
+				T.ok(pos.X >= 16 - 0.001, child.Name .. " left")
+				T.ok(pos.X + size.X <= 390 - 16 + 0.001, child.Name .. " right")
+				T.ok(pos.Y >= 16 - 0.001, child.Name .. " top")
+				T.ok(pos.Y + size.Y <= 844 - 16 + 0.001, child.Name .. " bottom")
+			end
+			for i = 1, #children - 1 do
+				local a, b = children[i], children[i + 1]
+				T.ok(a.AbsolutePosition.Y + a.AbsoluteSize.Y <= b.AbsolutePosition.Y, "overlap " .. a.Name)
+			end
+			near(header.AbsoluteSize, Vector2.new(358, 80), "header width")
+			near(title.AbsolutePosition, Vector2.new(16 + 358 / 2 - 30, 16 + 40 - 10), "title pos")
+		end)
 
 		local dumped = R.Mock.dump(gui)
 		T.ok(string.find(dumped, "ScreenGui", 1, true) ~= nil)

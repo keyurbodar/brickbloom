@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local TextUtil = require("./text-util")
 
 local function stringProp(value: any): string
 	if value == nil or value == Js.null then
@@ -16,11 +17,7 @@ local function optionalNumber(value: any): number?
 	if value == nil or value == Js.null then
 		return nil
 	end
-	local n = tonumber(value)
-	if n == nil or n ~= n then
-		return nil
-	end
-	return n
+	return TextUtil.finiteNumber(value)
 end
 
 local function formatNumber(value: number): string
@@ -61,7 +58,7 @@ local function component(props: any, ctx: any): any
 			name = "Check",
 			icon = "check",
 			size = markSize,
-			color = successTone.fill,
+			color = P.ink(theme, successTone, nil, true),
 		})
 		else V.h("Frame", {
 			Name = "Check",
@@ -100,7 +97,10 @@ local function component(props: any, ctx: any): any
 		local target = goal
 		local fraction = 0
 		if target > 0 then
-			fraction = math.clamp(current / target, 0, 1)
+			local ratio = current / target
+			if ratio == ratio then
+				fraction = math.clamp(ratio, 0, 1)
+			end
 		end
 		local barHeight = theme.stroke.thick + theme.stroke.thin
 

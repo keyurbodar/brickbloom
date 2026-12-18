@@ -559,7 +559,7 @@ return function(it)
 		env.bar:open()
 		local root = env.bar.root
 		T.eq(root.Size.X.Offset, 560, "desktop width capped at 560")
-		T.eq(root.Size.Y.Offset, 52, "bar height 52")
+		T.eq(root.Size.Y.Offset, 56, "bar height 56 (48px controls inside)")
 		T.eq(root.AnchorPoint.X, 0.5, "horizontally centered")
 		T.eq(root.AnchorPoint.Y, 1, "anchored at bottom")
 		T.eq(root.Position.Y.Scale, 1, "position scale bottom")

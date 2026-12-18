@@ -26,7 +26,7 @@ local function toneColor(theme: any, rawTone: any): any
 	if type(rawTone) == "string" and rawTone ~= "neutral" then
 		local tone = theme.tone[rawTone]
 		if tone ~= nil then
-			return tone.glow or tone.fill or theme.color.text
+			return P.ink(theme, tone)
 		end
 	end
 	return theme.color.text

@@ -156,7 +156,13 @@ function Client._onStream(self: any, payload: any)
 		self._finishedSessions[id] = session
 		table.insert(self._finishedOrder, id)
 		while #self._finishedOrder > MAX_FINISHED do
-			self._finishedSessions[table.remove(self._finishedOrder, 1) :: string] = nil
+			local oldId = table.remove(self._finishedOrder, 1) :: string
+			local old = self._finishedSessions[oldId]
+			self._finishedSessions[oldId] = nil
+			-- Nothing can reach an evicted answer any more, so release its UI too.
+			if old ~= nil and not old.destroyed and type(old.destroy) == "function" then
+				pcall(old.destroy, old)
+			end
 		end
 	end
 end

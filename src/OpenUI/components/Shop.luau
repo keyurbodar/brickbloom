@@ -5,6 +5,7 @@ local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
 local Layout = require("./layout")
+local TextUtil = require("./text-util")
 
 local CURRENCY_GLYPHS: { [string]: string } = {
 	coins = "🪙",
@@ -13,7 +14,7 @@ local CURRENCY_GLYPHS: { [string]: string } = {
 }
 
 local function formatNumber(value: any): string
-	local amount = tonumber(value) or 0
+	local amount = TextUtil.finiteNumber(value) or 0
 	local rounded = math.floor(amount + 0.5)
 	local sign = if rounded < 0 then "-" else ""
 	local digits = tostring(math.abs(rounded))

@@ -132,8 +132,7 @@ local function component(props: any, ctx: any): any
 		set(value)
 	end
 
-	local glow = theme.tone.primary and theme.tone.primary.glow
-	local focusColor = if glow ~= nil then glow else theme.color.text
+	local focusColor = P.focusColor(theme)
 
 	local trackStrokeColor = theme.color.border
 	local knobStrokeColor = theme.tone.primary.stroke

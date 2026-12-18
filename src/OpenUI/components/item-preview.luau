@@ -4,6 +4,7 @@
 
 local Assets = require("../assets")
 local V = require("../render/vnode")
+local TextUtil = require("./text-util")
 
 local ItemPreview = {}
 
@@ -204,7 +205,7 @@ local function fallbackVNode(theme: any, ctx: any, size: any, info: any): any
 	if glyph == nil then
 		local label = info.name or info.id
 		if type(label) == "string" and label ~= "" then
-			glyph = string.upper(string.sub(label, 1, 1))
+			glyph = TextUtil.firstChar(label)
 		else
 			glyph = "?"
 		end

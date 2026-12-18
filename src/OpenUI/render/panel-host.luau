@@ -36,7 +36,7 @@ export type Options = {
 }
 
 local SLIDE_TIME = 0.18
-local HEADER_BUTTON = 44
+local HEADER_BUTTON = 48
 local SIDE_MIN_WIDTH = 360
 local SIDE_MAX_WIDTH = 440
 local SIDE_MARGIN = 12
@@ -1257,8 +1257,8 @@ function PanelHost.close(self: any)
 				self:_hideSheetInstant()
 			end)
 			if connection ~= nil then
+				-- Owned by the tween record: _cancelTweens disconnects and drops it.
 				record.connection = connection
-				table.insert(self.connections, connection)
 			end
 		end
 	end

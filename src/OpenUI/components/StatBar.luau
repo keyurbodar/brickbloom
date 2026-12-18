@@ -5,6 +5,7 @@ local Js = require("../lang/js")
 local taskLib = require("../lang/task")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local TextUtil = require("./text-util")
 
 local COMPONENT_ENUM = {
 	"neutral",
@@ -32,8 +33,8 @@ local function numberProp(value: any, fallback: number): number
 	if value == nil or value == Js.null then
 		return fallback
 	end
-	local n = tonumber(value)
-	if n == nil or n ~= n then
+	local n = TextUtil.finiteNumber(value)
+	if n == nil then
 		return fallback
 	end
 	return n
@@ -63,7 +64,13 @@ local function component(props: any, ctx: any): any
 	local icon = stringProp(props.icon)
 	local value = numberProp(props.value, 0)
 	local max = numberProp(props.max, 0)
-	local fraction = if max > 0 then math.clamp(value / max, 0, 1) else 0
+	local fraction = 0
+	if max > 0 then
+		local ratio = value / max
+		if ratio == ratio then
+			fraction = math.clamp(ratio, 0, 1)
+		end
+	end
 	local tone = resolveTone(theme, props.tone)
 
 	local valueText = formatNumber(value) .. "/" .. formatNumber(max)

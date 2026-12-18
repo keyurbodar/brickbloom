@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local TextUtil = require("./text-util")
 
 local function isAssetId(value: any): boolean
 	return type(value) == "string" and string.match(value, "^rbxassetid://%d+") ~= nil
@@ -46,7 +47,7 @@ local function revealText(props: any, ctx: any): string
 		return text
 	end
 
-	local count = tonumber(revealValue) or 0
+	local count = TextUtil.finiteNumber(revealValue) or 0
 	count = math.clamp(math.floor(count), 0, #text)
 	if count >= #text then
 		return text
@@ -57,7 +58,7 @@ local function revealText(props: any, ctx: any): string
 		local spawnFn: any = if taskLib ~= nil then taskLib.spawn else nil
 		local waitFn: any = if taskLib ~= nil then taskLib.wait else nil
 		if spawnFn == nil or waitFn == nil then
-			return string.sub(text, 1, count)
+			return TextUtil.truncate(text, count, "")
 		end
 		callAny(setRevealing, true)
 		local target = #text
@@ -68,7 +69,7 @@ local function revealText(props: any, ctx: any): string
 				local latestFn: any = ctx.state
 				if latestFn ~= nil then
 					local latestValue = callState(latestFn, "reveal", 0)
-					current = tonumber(latestValue) or 0
+					current = TextUtil.finiteNumber(latestValue) or 0
 				end
 				local nextCount = math.min(current + 2, target)
 				callAny(setReveal, nextCount)
@@ -80,7 +81,7 @@ local function revealText(props: any, ctx: any): string
 		end)
 	end
 
-	return string.sub(text, 1, count)
+	return TextUtil.truncate(text, count, "")
 end
 
 local function portraitNode(theme: any, speaker: string, portrait: any, touch: boolean): any
@@ -103,10 +104,10 @@ local function portraitNode(theme: any, speaker: string, portrait: any, touch: b
 			if length ~= nil and length <= 2 then
 				glyph = portrait
 			else
-				glyph = string.upper(string.sub(speaker, 1, 1))
+				glyph = TextUtil.firstChar(speaker)
 			end
 		else
-			glyph = string.upper(string.sub(speaker, 1, 1))
+			glyph = TextUtil.firstChar(speaker)
 		end
 		if glyph == "" then
 			glyph = "?"

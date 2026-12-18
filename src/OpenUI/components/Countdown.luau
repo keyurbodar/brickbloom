@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local P = require("./primitives")
 local taskLib = require("../lang/task")
+local TextUtil = require("./text-util")
 
 local function stringProp(value: any): string
 	if value == nil or value == Js.null then
@@ -16,8 +17,8 @@ local function secondsProp(value: any): number
 	if value == nil or value == Js.null then
 		return 0
 	end
-	local n = tonumber(value)
-	if n == nil or n ~= n then
+	local n = TextUtil.finiteNumber(value)
+	if n == nil then
 		return 0
 	end
 	return math.max(0, math.floor(n))

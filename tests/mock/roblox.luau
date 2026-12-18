@@ -200,6 +200,15 @@ function Signal:Fire(...)
 	end
 end
 
+-- Instance:Destroy disconnects every connection on the instance, as in the engine.
+function Signal:DisconnectAll()
+	for _, conn in ipairs(self._handlers) do
+		conn.Connected = false
+	end
+	table.clear(self._handlers)
+	self._waiters = {}
+end
+
 function Signal:IsA(className: string): boolean
 	return className == "RBXScriptSignal"
 end
@@ -363,20 +372,92 @@ end
 -- Text measurement (deterministic; shared by TextService and layout)
 -- ---------------------------------------------------------------------------
 
-local function measureText(text: string, size: number, maxWidth: number?): (any, number)
+-- Optional width hook installed by tooling (snapshot previews). When nil, the
+-- historical average-char-width formula is used so existing tests stay identical.
+local textWidthHook: ((text: string, size: number, font: any) -> number)? = nil
+-- Optional layout extensions used by tooling; defaults preserve historical test layout.
+local layoutOptions: any = {
+	flexItems = false,
+	cacheSizes = false,
+}
+local sizeCache: { [any]: { [string]: any } } = {}
+
+local function measureText(text: string, size: number, maxWidth: number?, font: any?): (any, number)
 	local charWidth = size * 0.5
-	local width = #text * charWidth
+	local useHook = textWidthHook ~= nil
+	local width = if useHook then 0 else #text * charWidth
+	local function hookWidth(segment: string): number
+		local ok, hooked = pcall(textWidthHook :: any, segment, size, font)
+		if ok and type(hooked) == "number" and hooked >= 0 then
+			return hooked
+		end
+		return #segment * charWidth
+	end
+	local spaceWidth = if useHook then hookWidth(" ") else charWidth
+	local function wrappedLineCount(segment: string, segWidth: number): number
+		if not useHook or maxWidth == nil or maxWidth <= 0 or segWidth <= maxWidth + 0.001 then
+			local count = 1
+			if maxWidth ~= nil and maxWidth > 0 and segWidth > maxWidth then
+				count = math.ceil(segWidth / maxWidth)
+			end
+			return count
+		end
+		if segment == "" then
+			return 1
+		end
+		local lineCount = 0
+		local cursor = 0
+		local hasToken = false
+		for word in string.gmatch(segment, "%S+") do
+			local wordWidth = hookWidth(word)
+			if wordWidth > maxWidth then
+				if hasToken then
+					lineCount += 1
+					cursor = 0
+					hasToken = false
+				end
+				local fullLines = math.floor(wordWidth / maxWidth)
+				local remainder = wordWidth - fullLines * maxWidth
+				if fullLines > 0 then
+					lineCount += fullLines
+					if remainder > 0.001 then
+						cursor = remainder
+						hasToken = true
+					end
+				else
+					cursor = wordWidth
+					hasToken = true
+				end
+			elseif hasToken then
+				if cursor + spaceWidth + wordWidth > maxWidth + 0.001 then
+					lineCount += 1
+					cursor = wordWidth
+				else
+					cursor += spaceWidth + wordWidth
+				end
+			else
+				cursor = wordWidth
+				hasToken = true
+			end
+		end
+		if hasToken then
+			lineCount += 1
+		end
+		if lineCount < 1 then
+			lineCount = 1
+		end
+		return lineCount
+	end
 	local lines = 0
 	local pos = 1
 	while true do
 		local nl = string.find(text, "\n", pos, true)
 		local segment = if nl then string.sub(text, pos, nl - 1) else string.sub(text, pos)
-		local segWidth = #segment * charWidth
-		local count = 1
-		if maxWidth ~= nil and maxWidth > 0 and segWidth > maxWidth then
-			count = math.ceil(segWidth / maxWidth)
+		local segWidth = if useHook then hookWidth(segment) else #segment * charWidth
+		if useHook and segWidth > width then
+			width = segWidth
 		end
-		lines += count
+		lines += wrappedLineCount(segment, segWidth)
 		if nl == nil then
 			break
 		end
@@ -388,8 +469,8 @@ local function measureText(text: string, size: number, maxWidth: number?): (any,
 	return Vector2.new(width, size * lines), lines
 end
 
-local function getTextSize(_self: any, text: string, size: number, _font: any, maxWidth: number?): any
-	local vector = measureText(tostring(text or ""), tonumber(size) or 0, tonumber(maxWidth))
+local function getTextSize(_self: any, text: string, size: number, font: any, maxWidth: number?): any
+	local vector = measureText(tostring(text or ""), tonumber(size) or 0, tonumber(maxWidth), font)
 	return vector
 end
 
@@ -577,6 +658,8 @@ local function alignOffset(alignment: string, available: number, content: number
 end
 
 local computeOwnSize: any
+local computeWrappedRows: any
+local computeListOwnSizes: any
 local layoutNode: any
 local layoutChildren: any
 
@@ -613,27 +696,44 @@ local function measureContent(
 			then (padUdim.Scale or 0) * innerH + (padUdim.Offset or 0) * childTransformScale
 			else (padUdim.Scale or 0) * innerW + (padUdim.Offset or 0) * childTransformScale
 
-		local totalMain = 0
-		local maxCross = 0
-		for i, child in ipairs(sorted) do
-			local size = computeOwnSize(child, innerW, innerH, childTransformScale)
-			if direction == "Vertical" then
-				totalMain += size.h
-				maxCross = math.max(maxCross, size.w)
-			else
-				totalMain += size.w
-				maxCross = math.max(maxCross, size.h)
+		local wraps = direction == "Horizontal" and safeProp(layout, "Wraps", false) == true
+		if wraps then
+			local rows = computeWrappedRows(sorted, innerW, innerH, childTransformScale, pad)
+			local maxRowW = 0
+			local totalRowH = 0
+			for i, row in ipairs(rows) do
+				maxRowW = math.max(maxRowW, row.width)
+				totalRowH += row.height
+				if i > 1 then
+					totalRowH += pad
+				end
 			end
-			if i > 1 then
-				totalMain += pad
-			end
-		end
-		if direction == "Vertical" then
-			desiredW = maxCross
-			desiredH = totalMain
+			desiredW = maxRowW
+			desiredH = totalRowH
 		else
-			desiredW = totalMain
-			desiredH = maxCross
+			local ownSizes = computeListOwnSizes(sorted, innerW, innerH, childTransformScale, pad, direction)
+			local totalMain = 0
+			local maxCross = 0
+			for i, child in ipairs(sorted) do
+				local size = ownSizes[child]
+				if direction == "Vertical" then
+					totalMain += size.h
+					maxCross = math.max(maxCross, size.w)
+				else
+					totalMain += size.w
+					maxCross = math.max(maxCross, size.h)
+				end
+				if i > 1 then
+					totalMain += pad
+				end
+			end
+			if direction == "Vertical" then
+				desiredW = maxCross
+				desiredH = totalMain
+			else
+				desiredW = totalMain
+				desiredH = maxCross
+			end
 		end
 	elseif layoutKind == "grid" then
 		local cellSize = safeProp(layout, "CellSize", UDim2.fromOffset(100, 100))
@@ -688,7 +788,11 @@ local function measureContent(
 		if wrapped and innerW > 0 then
 			maxWidth = innerW
 		end
-		local textVector = measureText(tostring(text), textSize, maxWidth)
+		local fontFace = safeProp(proxy, "FontFace", nil)
+		if fontFace == nil then
+			fontFace = safeProp(proxy, "Font", nil)
+		end
+		local textVector = measureText(tostring(text), textSize, maxWidth, fontFace)
 		local tw = textVector.X
 		local th = textVector.Y
 		if wrapped and maxWidth > 0 and tw > maxWidth then
@@ -712,8 +816,34 @@ function computeOwnSize(
 	parentW: number,
 	parentH: number,
 	parentTransformScale: number,
-	forcedSize: any?
+	forcedSize: any?,
+	forcedAbsWidth: number?,
+	forcedAbsHeight: number?
 ): any
+	local cacheKey: string? = nil
+	if layoutOptions.cacheSizes == true then
+		local forcedKey = if forcedSize ~= nil
+			then tostring(forcedSize.X) .. ":" .. tostring(forcedSize.Y)
+			else "-"
+		cacheKey = tostring(parentW)
+			.. ","
+			.. tostring(parentH)
+			.. ","
+			.. tostring(parentTransformScale)
+			.. ","
+			.. forcedKey
+			.. ","
+			.. tostring(forcedAbsWidth)
+			.. ","
+			.. tostring(forcedAbsHeight)
+		local byProxy = sizeCache[proxy]
+		if byProxy ~= nil then
+			local cached = byProxy[cacheKey]
+			if cached ~= nil then
+				return cached
+			end
+		end
+	end
 	local ownScale = getUIScale(proxy)
 	local baseW: number
 	local baseH: number
@@ -723,18 +853,26 @@ function computeOwnSize(
 		baseH = forcedSize.Y
 	else
 		local size = safeProp(proxy, "Size", UDim2.new(0, 0, 0, 0))
-		baseW = size.X.Scale * parentW + size.X.Offset * parentTransformScale
-		baseH = size.Y.Scale * parentH + size.Y.Offset * parentTransformScale
+		if forcedAbsWidth ~= nil then
+			baseW = if ownScale ~= 0 then forcedAbsWidth / ownScale else forcedAbsWidth
+		else
+			baseW = size.X.Scale * parentW + size.X.Offset * parentTransformScale
+		end
+		if forcedAbsHeight ~= nil then
+			baseH = if ownScale ~= 0 then forcedAbsHeight / ownScale else forcedAbsHeight
+		else
+			baseH = size.Y.Scale * parentH + size.Y.Offset * parentTransformScale
+		end
 	end
 
 	local autoX, autoY = getAutomaticAxes(proxy)
 	local transformScale = parentTransformScale * ownScale
 	if forcedSize == nil and (autoX or autoY) then
 		local desiredW, desiredH = measureContent(proxy, baseW * ownScale, baseH * ownScale, transformScale)
-		if autoX then
+		if autoX and forcedAbsWidth == nil then
 			baseW = if ownScale ~= 0 then desiredW / ownScale else desiredW
 		end
-		if autoY then
+		if autoY and forcedAbsHeight == nil then
 			baseH = if ownScale ~= 0 then desiredH / ownScale else desiredH
 		end
 	end
@@ -760,12 +898,114 @@ function computeOwnSize(
 		end
 	end
 
-	return {
+	local result = {
 		w = absW,
 		h = absH,
 		ownScale = ownScale,
 		transformScale = transformScale,
 	}
+	if cacheKey ~= nil then
+		local byProxy = sizeCache[proxy]
+		if byProxy == nil then
+			byProxy = {}
+			sizeCache[proxy] = byProxy
+		end
+		byProxy[cacheKey] = result
+	end
+	return result
+end
+
+computeWrappedRows = function(
+	sorted: { any },
+	innerW: number,
+	innerH: number,
+	childTransformScale: number,
+	pad: number
+): { any }
+	local rows: { any } = {}
+	local row: any = nil
+	local cursorX = 0
+	for _, child in ipairs(sorted) do
+		local size = computeOwnSize(child, innerW, innerH, childTransformScale)
+		if row == nil then
+			row = { items = {}, width = 0, height = 0 }
+		end
+		local advance = if #row.items > 0 then pad + size.w else size.w
+		if #row.items > 0 and innerW > 0 and cursorX + advance > innerW + 0.001 then
+			table.insert(rows, row)
+			row = { items = {}, width = 0, height = 0 }
+			cursorX = 0
+			advance = size.w
+		end
+		table.insert(row.items, { child = child, size = size })
+		cursorX += advance
+		row.width = cursorX
+		if size.h > row.height then
+			row.height = size.h
+		end
+	end
+	if row ~= nil and #row.items > 0 then
+		table.insert(rows, row)
+	end
+	return rows
+end
+
+local function getFlexMode(proxy: any): string?
+	if layoutOptions.flexItems ~= true then
+		return nil
+	end
+	local flex = findComponent(proxy, "UIFlexItem")
+	if flex == nil then
+		return nil
+	end
+	local mode = safeProp(flex, "FlexMode", nil)
+	if mode == nil then
+		return nil
+	end
+	if type(mode) == "userdata" and mode.Name then
+		return mode.Name
+	end
+	return tostring(mode)
+end
+
+computeListOwnSizes = function(
+	sorted: { any },
+	innerW: number,
+	innerH: number,
+	childTransformScale: number,
+	pad: number,
+	direction: string
+): { [any]: any }
+	local sizes: { [any]: any } = {}
+	local modes: { [any]: string? } = {}
+	local fillChildren: { any } = {}
+	for _, child in ipairs(sorted) do
+		sizes[child] = computeOwnSize(child, innerW, innerH, childTransformScale)
+		local mode = getFlexMode(child)
+		modes[child] = mode
+		if mode == "Fill" then
+			table.insert(fillChildren, child)
+		end
+	end
+	if #fillChildren > 0 then
+		local available = if direction == "Vertical" then innerH else innerW
+		local used = pad * math.max(0, #sorted - 1)
+		for _, child in ipairs(sorted) do
+			if modes[child] ~= "Fill" then
+				local size = sizes[child]
+				used += if direction == "Vertical" then size.h else size.w
+			end
+		end
+		local each = math.max(0, (available - used) / #fillChildren)
+		for _, child in ipairs(fillChildren) do
+			if direction == "Vertical" then
+				sizes[child] = computeOwnSize(child, innerW, innerH, childTransformScale, nil, nil, each)
+			else
+				sizes[child] = computeOwnSize(child, innerW, innerH, childTransformScale, nil, each, nil)
+			end
+		end
+	end
+	return sizes
 end
 
 function layoutNode(proxy: any, x: number, y: number, own: any)
@@ -816,36 +1056,59 @@ function layoutChildren(
 			then (padUdim.Scale or 0) * innerH + (padUdim.Offset or 0) * containerTransformScale
 			else (padUdim.Scale or 0) * innerW + (padUdim.Offset or 0) * containerTransformScale
 
-		local ownSizes: { [any]: any } = {}
-		local totalMain = 0
-		for i, child in ipairs(sorted) do
-			local own = computeOwnSize(child, innerW, innerH, containerTransformScale)
-			ownSizes[child] = own
-			if direction == "Vertical" then
-				totalMain += own.h
-			else
-				totalMain += own.w
+		local wraps = direction == "Horizontal" and safeProp(layout, "Wraps", false) == true
+		if wraps then
+			local rows = computeWrappedRows(sorted, innerW, innerH, containerTransformScale, pad)
+			local totalH = 0
+			for i, row in ipairs(rows) do
+				totalH += row.height
+				if i > 1 then
+					totalH += pad
+				end
 			end
-			if i > 1 then
-				totalMain += pad
-			end
-		end
-
-		if direction == "Vertical" then
-			local cursorY = innerY + alignOffset(verticalName, innerH, totalMain)
-			for _, child in ipairs(sorted) do
-				local own = ownSizes[child]
-				local childX = innerX + alignOffset(horizontalName, innerW, own.w)
-				layoutNode(child, childX, cursorY, own)
-				cursorY += own.h + pad
+			local rowY = innerY + alignOffset(verticalName, innerH, totalH)
+			for _, row in ipairs(rows) do
+				local cursorX = innerX + alignOffset(horizontalName, innerW, row.width)
+				for _, item in ipairs(row.items) do
+					local own = item.size
+					local childY = rowY + alignOffset(verticalName, row.height, own.h)
+					layoutNode(item.child, cursorX, childY, own)
+					cursorX += own.w + pad
+				end
+				rowY += row.height + pad
 			end
 		else
-			local cursorX = innerX + alignOffset(horizontalName, innerW, totalMain)
-			for _, child in ipairs(sorted) do
+			local ownSizes =
+				computeListOwnSizes(sorted, innerW, innerH, containerTransformScale, pad, direction)
+			local totalMain = 0
+			for i, child in ipairs(sorted) do
 				local own = ownSizes[child]
-				local childY = innerY + alignOffset(verticalName, innerH, own.h)
-				layoutNode(child, cursorX, childY, own)
-				cursorX += own.w + pad
+				if direction == "Vertical" then
+					totalMain += own.h
+				else
+					totalMain += own.w
+				end
+				if i > 1 then
+					totalMain += pad
+				end
+			end
+
+			if direction == "Vertical" then
+				local cursorY = innerY + alignOffset(verticalName, innerH, totalMain)
+				for _, child in ipairs(sorted) do
+					local own = ownSizes[child]
+					local childX = innerX + alignOffset(horizontalName, innerW, own.w)
+					layoutNode(child, childX, cursorY, own)
+					cursorY += own.h + pad
+				end
+			else
+				local cursorX = innerX + alignOffset(horizontalName, innerW, totalMain)
+				for _, child in ipairs(sorted) do
+					local own = ownSizes[child]
+					local childY = innerY + alignOffset(verticalName, innerH, own.h)
+					layoutNode(child, cursorX, childY, own)
+					cursorX += own.w + pad
+				end
 			end
 		end
 	elseif layoutKind == "grid" then
@@ -943,6 +1206,9 @@ end
 
 local function layoutRoot(rootGui: any, viewportSize: any, extraW: number?, extraH: number?)
 	local state = getState(rootGui)
+	if layoutOptions.cacheSizes == true then
+		sizeCache = {}
+	end
 	local vw, vh = parseViewport(viewportSize, extraW, extraH)
 	if state.isLayerCollector then
 		state.absPos = Vector2.new(0, 0)
@@ -1192,6 +1458,9 @@ local function destroyProxy(proxy: any)
 		fireEvent(state, "AncestryChanged", proxy, nil)
 	end
 	state.destroyed = true
+	for _, signal in state.signals do
+		signal:DisconnectAll()
+	end
 end
 
 local function copyClone(rawOrig: any, rawClone: any): any
@@ -1513,7 +1782,11 @@ local function textBounds(proxy: any): any
 			maxWidth = absSize.X
 		end
 	end
-	local vector = measureText(text, textSize, maxWidth)
+	local fontFace = safeProp(proxy, "FontFace", nil)
+	if fontFace == nil then
+		fontFace = safeProp(proxy, "Font", nil)
+	end
+	local vector = measureText(text, textSize, maxWidth, fontFace)
 	return vector
 end
 
@@ -2103,6 +2376,34 @@ function Mock.layout(rootGui: any, viewportSize: any, extraW: number?, extraH: n
 	return layoutRoot(rootGui, viewportSize, extraW, extraH)
 end
 
+-- Optional hook for tooling: fn(text, size, font) -> width in pixels for a single
+-- line. Returns a restore function. Passing nil restores the default formula.
+function Mock.setTextWidthHook(fn: any): () -> ()
+	if fn ~= nil and type(fn) ~= "function" then
+		error("Mock.setTextWidthHook expects a function or nil", 2)
+	end
+	local previous = textWidthHook
+	textWidthHook = fn
+	return function()
+		textWidthHook = previous
+	end
+end
+
+-- Optional layout extensions for tooling (e.g. UIFlexItem Fill support in UIListLayout).
+-- Returns a restore function. Missing keys keep their current value.
+function Mock.setLayoutOptions(options: any): () -> ()
+	if type(options) ~= "table" then
+		error("Mock.setLayoutOptions expects a table", 2)
+	end
+	local previous = table.clone(layoutOptions)
+	for key, value in options do
+		layoutOptions[key] = value
+	end
+	return function()
+		layoutOptions = previous
+	end
+end
+
 local function formatNumber(value: number): string
 	if math.abs(value - math.floor(value + 0.5)) < 0.0001 then
 		return tostring(math.floor(value + 0.5))
@@ -2241,6 +2542,12 @@ local function resetMock()
 	end
 	httpFakes.RequestAsync = nil
 	httpFakes.CreateWebStreamClient = nil
+	textWidthHook = nil
+	layoutOptions = {
+		flexItems = false,
+		cacheSizes = false,
+	}
+	sizeCache = {}
 end
 
 function Mock.injectHttp(fakes: any)

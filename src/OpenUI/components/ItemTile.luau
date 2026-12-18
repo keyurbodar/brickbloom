@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local TextUtil = require("./text-util")
 
 local CURRENCY_GLYPHS: { [string]: string } = {
 	coins = "🪙",
@@ -22,11 +23,11 @@ local function initialOf(name: any): string
 	if text == "" then
 		return "?"
 	end
-	return string.upper(string.sub(text, 1, 1))
+	return TextUtil.firstChar(text)
 end
 
 local function formatNumber(value: any): string
-	local amount = tonumber(value) or 0
+	local amount = TextUtil.finiteNumber(value) or 0
 	local rounded = math.floor(amount + 0.5)
 	local sign = if rounded < 0 then "-" else ""
 	local digits = tostring(math.abs(rounded))
@@ -71,7 +72,7 @@ local function buildIconSlot(theme: any, props: any, tone: any, touch: boolean):
 		-- An image that failed to resolve falls back to the initial, not the emoji icon.
 		local hasImage = image ~= nil and image ~= ""
 		local glyph = if not hasImage and icon ~= nil and icon ~= "" then icon else initialOf(props.name)
-		local glyphColor = tone.glow or theme.color.text
+		local glyphColor = P.ink(theme, tone, theme.color.surfaceSunken:Lerp(tone.fill, 0.18), true)
 		local label: any
 		if utf8.len(glyph) == 1 then
 			label = P.text(theme, {
@@ -147,7 +148,7 @@ local function component(props: any, ctx: any): any
 
 	local stock: number? = nil
 	if not Js.isNullish(props.stock) then
-		stock = tonumber(props.stock)
+		stock = TextUtil.finiteNumber(props.stock)
 	end
 
 	local priceNode: any = nil
@@ -157,7 +158,7 @@ local function component(props: any, ctx: any): any
 			text = priceLabel(props.price, currency),
 			role = "display",
 			size = "md",
-			color = theme.tone.coins.fill,
+			color = P.ink(theme, theme.tone.coins, nil, true),
 			layoutSize = UDim2.new(1, 0, 0, 0),
 			zIndex = 3,
 		})

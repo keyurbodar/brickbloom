@@ -5,6 +5,7 @@ local ChartGeometry = require("./chart-geometry")
 local Js = require("../lang/js")
 local P = require("./primitives")
 local Layout = require("./layout")
+local TextUtil = require("./text-util")
 local V = require("../render/vnode")
 
 local TONE_ORDER = { "primary", "success", "warning", "info", "danger" }
@@ -121,13 +122,7 @@ local function truncate(text: string, maxChars: number): string
 	if maxChars < 1 then
 		maxChars = 1
 	end
-	if #text <= maxChars then
-		return text
-	end
-	if maxChars == 1 then
-		return "…"
-	end
-	return string.sub(text, 1, maxChars - 1) .. "…"
+	return TextUtil.truncate(text, maxChars, "…")
 end
 
 local function textAt(theme: any, opts: any, x: number, y: number): any

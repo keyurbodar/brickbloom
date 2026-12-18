@@ -20,19 +20,22 @@
 local V = require("./vnode")
 local Reconciler = require("./reconciler")
 local Navigation = require("./navigation")
+local TextUtil = require("../components/text-util")
 
 local hasIcon, Icon = pcall(require, "../components/icon")
 
 local AskBar = {}
 AskBar.__index = AskBar
 
-local BAR_HEIGHT = 52
+-- Inner controls are BAR_HEIGHT minus the bar's padding: 48px, a comfortable touch target.
+local BAR_HEIGHT = 56
 local MAX_WIDTH = 560
 local WIDTH_SCALE = 0.92
 local BOTTOM_MARGIN = 16
-local SEND_SIZE = 44
+local SEND_SIZE = 48
 local DOTS_WIDTH = 24
-local CHIP_HEIGHT = 36
+local CHIP_HEIGHT = 44
+local CHIP_HEIGHT_TOUCH = 48
 local MAX_SUGGESTIONS = 4
 local ICON_SIZE = 22
 
@@ -571,7 +574,7 @@ end
 
 function AskBar._truncate(self: any, value: string): string
 	if self.maxLength >= 1 and #value > self.maxLength then
-		return string.sub(value, 1, self.maxLength)
+		return TextUtil.truncate(value, self.maxLength, "")
 	end
 	return value
 end
@@ -582,7 +585,7 @@ function AskBar._onTextChanged(self: any, value: any)
 	end
 	local nextText = if type(value) == "string" then value else if value ~= nil then tostring(value) else ""
 	if #nextText > self.maxLength then
-		nextText = string.sub(nextText, 1, self.maxLength)
+		nextText = TextUtil.truncate(nextText, self.maxLength, "")
 		self.text = nextText
 		local input = self.input
 		if input ~= nil and input.Text ~= nextText then
@@ -782,7 +785,7 @@ function AskBar._buildTree(self: any): V.VNode
 		ClipsDescendants = false,
 		AnchorPoint = self:_vector2(0, 1),
 		Position = self:_udim2(0, 0, 0, -t.spaceSm),
-		Size = self:_udim2(1, 0, 0, CHIP_HEIGHT),
+		Size = self:_udim2(1, 0, 0, if self:_isTouch() then CHIP_HEIGHT_TOUCH else CHIP_HEIGHT),
 		Visible = #self.suggestions > 0,
 	}, {
 		V.h("UIListLayout", {

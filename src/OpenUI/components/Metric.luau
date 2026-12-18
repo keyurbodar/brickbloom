@@ -49,10 +49,8 @@ local function component(props: any, ctx: any): any
 	local label = if not Js.isNullish(props.label) then tostring(props.label) else ""
 	local valueText = formatValue(props.value)
 	local toneName, tone = resolveTone(theme, props.tone)
-	local valueColor = if toneName ~= "neutral"
-			and tone ~= nil
-			and (tone.glow or tone.fill) ~= nil
-		then (tone.glow or tone.fill)
+	local valueColor = if toneName ~= "neutral" and tone ~= nil
+		then P.ink(theme, tone, theme.color.surfaceAlt, true)
 		else theme.color.text
 
 	local content = P.stack(theme, {

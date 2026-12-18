@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local TextUtil = require("./text-util")
 
 local CHILD_COMPONENTS = {
 	"Panel",
@@ -83,15 +84,11 @@ end
 local function resolveColumns(props: any, width: number): number
 	local requested = 2
 	local raw = props.columns
-	if type(raw) == "number" and raw >= 1 then
-		requested = math.floor(raw)
-	elseif not Js.isNullish(raw) then
-		local parsed = tonumber(raw)
-		if parsed ~= nil and parsed >= 1 then
-			requested = math.floor(parsed)
-		end
+	local numeric = TextUtil.finiteNumber(raw)
+	if numeric ~= nil and numeric >= 1 then
+		requested = math.floor(numeric)
 	end
-	local columns = math.max(1, requested)
+	local columns = math.clamp(requested, 1, 8)
 	if width <= 480 then
 		columns = math.min(columns, 2)
 	elseif width <= 720 then

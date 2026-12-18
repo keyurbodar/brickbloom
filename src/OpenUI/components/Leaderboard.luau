@@ -118,7 +118,9 @@ local function buildRow(theme: any, row: Row, index: number, gap: number): any
 			text = rankText,
 			role = "heading",
 			size = "md",
-			color = if rank >= 1 and rank <= 3 then theme.tone.legendary.fill else theme.color.textMuted,
+			color = if rank >= 1 and rank <= 3
+				then P.ink(theme, theme.tone.legendary, nil, true)
+				else theme.color.textMuted,
 			wrap = false,
 			layoutSize = UDim2.fromOffset(rankWidth, 0),
 			automaticSize = Enum.AutomaticSize.Y,

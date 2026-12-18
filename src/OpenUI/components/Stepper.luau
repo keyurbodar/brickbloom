@@ -3,51 +3,7 @@
 
 local Js = require("../lang/js")
 local P = require("./primitives")
-
-local function focusRing(theme: any, node: any, disabled: boolean)
-	if disabled then
-		return node
-	end
-	local strokeInst: any = nil
-	local originalColor: any = nil
-	local originalThickness: any = nil
-	for _, child in node.children or {} do
-		if child.kind == "host" and child.class == "UIStroke" then
-			local childProps = child.props or {}
-			originalColor = childProps.Color
-			originalThickness = childProps.Thickness
-			local oldRef = childProps.Ref
-			childProps.Ref = function(inst: any)
-				strokeInst = inst
-				if oldRef ~= nil then
-					oldRef(inst)
-				end
-			end
-			break
-		end
-	end
-	node.props.Selectable = true
-	node.props["@SelectionGained"] = function()
-		if strokeInst == nil then
-			return
-		end
-		local glow = theme.tone.primary and theme.tone.primary.glow
-		strokeInst.Color = if glow ~= nil then glow else theme.color.text
-		strokeInst.Thickness = theme.stroke.thick
-	end
-	node.props["@SelectionLost"] = function()
-		if strokeInst == nil then
-			return
-		end
-		if originalColor ~= nil then
-			strokeInst.Color = originalColor
-		end
-		if originalThickness ~= nil then
-			strokeInst.Thickness = originalThickness
-		end
-	end
-	return node
-end
+local TextUtil = require("./text-util")
 
 local function component(props: any, ctx: any): any
 	local theme = ctx.theme
@@ -56,8 +12,8 @@ local function component(props: any, ctx: any): any
 	local touch = ctx.platform ~= nil and ctx.platform.touch == true
 	local hitHeight = if touch then 48 else 44
 
-	local min = tonumber(props.min) or 0
-	local max = tonumber(props.max) or 100
+	local min = TextUtil.finiteNumber(props.min) or 0
+	local max = TextUtil.finiteNumber(props.max) or 100
 	if max < min then
 		min, max = max, min
 	end
@@ -73,7 +29,9 @@ local function component(props: any, ctx: any): any
 
 	local field = ctx.field(name, props.value)
 	local rawValue = field.value
-	local initialValue: number = if Js.isNullish(rawValue) then min else (tonumber(rawValue) or min)
+	local initialValue: number = if Js.isNullish(rawValue)
+		then min
+		else (TextUtil.finiteNumber(rawValue) or min)
 	local currentValue = clamp(math.floor(initialValue + 0.5))
 	local atMin = currentValue <= min
 	local atMax = currentValue >= max
@@ -94,7 +52,6 @@ local function component(props: any, ctx: any): any
 			end
 		end,
 	})
-	focusRing(theme, minus, disabled or atMin)
 
 	local plus = P.button(theme, ctx, {
 		name = "StepperPlus",
@@ -112,7 +69,6 @@ local function component(props: any, ctx: any): any
 			end
 		end,
 	})
-	focusRing(theme, plus, disabled or atMax)
 
 	local label = P.text(theme, {
 		name = "Label",

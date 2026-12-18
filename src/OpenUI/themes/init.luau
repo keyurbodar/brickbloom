@@ -34,6 +34,8 @@ export type Theme = {
 	panelImage: { image: string, sliceCenter: Rect }?, -- optional 9-slice frame art
 }
 
+local Contrast = require("@self/contrast")
+
 local Themes = {}
 
 local function deepClone(value: any): any
@@ -366,7 +368,17 @@ function Themes.fromGui(screenGui: Instance): Theme
 		}
 	end
 
-	return Themes.make(clean, overrides)
+	local theme = Themes.make(clean, overrides)
+	-- A game's GUI can be low contrast (or mix our text with its surfaces). Nudge text toward
+	-- white or black, keeping its hue, until it reads on every surface answers use.
+	local color = theme.color :: any
+	for _, background in { color.surfaceAlt, color.surfaceSunken, color.surface } do
+		color.text = Contrast.ensure(color.text, background, 4.5)
+	end
+	for _, background in { color.surfaceAlt, color.surface } do
+		color.textMuted = Contrast.ensure(color.textMuted, background, 4.5)
+	end
+	return theme
 end
 
 return Themes

@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local Contrast = require("../themes/contrast")
 local Skeleton = require("../render/skeleton")
 
 local CHILD_COMPONENTS = {
@@ -135,7 +136,7 @@ local function component(props: any, ctx: any): any
 				name = "PanelIcon",
 				glyph = icon,
 				size = "xl",
-				color = if tone ~= nil then (tone.glow or tone.fill) else theme.color.text,
+				color = if tone ~= nil then P.ink(theme, tone, nil, true) else theme.color.text,
 			})
 		)
 	end
@@ -218,9 +219,10 @@ local function component(props: any, ctx: any): any
 			then { kind = "block", height = 56 }
 			else { kind = "line", height = 14, width = UDim.new(0.6, 0) }
 		local placeholder = Skeleton.vnode(theme, hint :: any)
+		local placeholderProps = placeholder.props :: { [string]: any }
 		placeholder.key = "pending" .. tostring(index)
-		placeholder.props.Key = placeholder.key
-		placeholder.props.LayoutOrder = 10000 + index
+		placeholderProps.Key = placeholder.key
+		placeholderProps.LayoutOrder = 10000 + index
 		table.insert(renderedChildren, placeholder)
 	end
 	local contentStack = P.stack(theme, {
@@ -253,7 +255,8 @@ local function component(props: any, ctx: any): any
 
 	-- The server's full answer to the last game action, pinned under the content so it is
 	-- visible even when the panel is scrolled. Same shape as a compact Callout.
-	local note = if type(ctx.actionNote) == "function" then ctx.actionNote() else nil
+	local getActionNote = ctx.actionNote
+	local note = if type(getActionNote) == "function" then (getActionNote :: any)() else nil
 	if note ~= nil then
 		local ok = note.status == "ok"
 		local noteTone = if ok then theme.tone.success else theme.tone.danger
@@ -267,12 +270,12 @@ local function component(props: any, ctx: any): any
 				name = "ActionNoteIcon",
 				icon = if ok then "check" else "warning",
 				size = "md",
-				color = noteTone.glow or noteTone.fill,
+				color = P.ink(theme, noteTone, Contrast.over(noteTone.fill, 0.18, theme.color.surface), true),
 			}),
 			(function()
 				local text = P.text(theme, {
 					name = "ActionNoteText",
-					text = note.message,
+					text = note.message :: string?,
 					role = "body",
 					size = "sm",
 					color = theme.color.text,

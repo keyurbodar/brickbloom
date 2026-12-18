@@ -268,6 +268,9 @@ function Session.actionResult(self: any, result: any)
 end
 
 function Session.destroy(self: any)
+	if self.destroyed then
+		return
+	end
 	self.destroyed = true
 	if self.unsubscribe then
 		(self.unsubscribe :: any)()

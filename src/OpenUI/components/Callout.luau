@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local Contrast = require("../themes/contrast")
 
 local COMPONENT_ENUM = {
 	"neutral",
@@ -96,7 +97,7 @@ local function component(props: any, ctx: any): any
 			name = "CalloutIcon",
 			icon = iconName,
 			size = "lg",
-			color = tone.glow or tone.fill,
+			color = P.ink(theme, tone, Contrast.over(tone.fill, 0.18, theme.color.surface), true),
 		}),
 		textStack,
 	})
