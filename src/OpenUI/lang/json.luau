@@ -193,10 +193,12 @@ local function encodeString(s: string): string
 end
 
 local function encodeValue(v: any, indent: string?, depth: number, out: { string })
-	local t = type(v)
 	if v == nil or v == Js.null then
 		table.insert(out, "null")
-	elseif t == "boolean" then
+		return
+	end
+	local t = type(v)
+	if t == "boolean" then
 		table.insert(out, if v then "true" else "false")
 	elseif t == "number" then
 		table.insert(out, if Js.isFinite(v) then Js.numberToString(v) else "null")

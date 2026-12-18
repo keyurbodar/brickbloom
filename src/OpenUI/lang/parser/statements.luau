@@ -36,11 +36,11 @@ local function autoClose(input: string): { text: string, wasIncomplete: boolean 
 			inStr = c
 		elseif c == "(" or c == "[" or c == "{" then
 			table.insert(stack, c)
-		elseif c == ")" and stack[#stack] == "(" then
-			table.remove(stack)
-		elseif c == "]" and stack[#stack] == "[" then
-			table.remove(stack)
-		elseif c == "}" and stack[#stack] == "{" then
+		elseif
+			(c == ")" and stack[#stack] == "(")
+			or (c == "]" and stack[#stack] == "[")
+			or (c == "}" and stack[#stack] == "{")
+		then
 			table.remove(stack)
 		end
 	end

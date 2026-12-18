@@ -899,10 +899,7 @@ local function stripComments(input: string): string
 				end
 			elseif c == '"' or c == "'" then
 				inStr = c
-			elseif c == "/" and string.sub(line, i + 1, i + 1) == "/" then
-				replaced = trimEndJS(string.sub(line, 1, i - 1))
-				break
-			elseif c == "#" then
+			elseif c == "#" or (c == "/" and string.sub(line, i + 1, i + 1) == "/") then
 				replaced = trimEndJS(string.sub(line, 1, i - 1))
 				break
 			end
@@ -1028,9 +1025,8 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 					end
 				end
 				local peekChar = if peek < len then string.sub(cleaned, peek + 1, peek + 1) else ""
-				if peek < len and (peekChar == "?" or (peekChar == ":" and ternaryDepth > 0)) then
-					-- ternary continuation — don't split
-				else
+				-- A `?`/`:` lookahead is a ternary continuation — don't split.
+				if peek >= len or not (peekChar == "?" or (peekChar == ":" and ternaryDepth > 0)) then
 					-- Depth-0 newline = end of a statement
 					local t = trimJS(string.sub(cleaned, stmtStart + 1, i))
 					if t ~= "" then

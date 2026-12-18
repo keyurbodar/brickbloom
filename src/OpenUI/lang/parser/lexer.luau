@@ -308,14 +308,13 @@ local function tokenize(src: string): { any }
 				)
 
 			local nextc = if i + 1 < n then ch(src, i + 1) else ""
-			if not afterValue and i + 1 < n and nextc >= "0" and nextc <= "9" then
-				-- Negative number literal — fall through to number parsing below
-			else
+			if afterValue or i + 1 >= n or nextc < "0" or nextc > "9" then
 				-- Binary subtraction operator (or unary minus handled by expression parser)
 				table.insert(tokens, tok(T.Minus))
 				i += 1
 				continue
 			end
+			-- Negative number literal — fall through to number parsing below
 		end
 
 		-- ── Number literal: 42, -3, 1.5, 1e10 ────────────────────────────

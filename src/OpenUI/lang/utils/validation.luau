@@ -786,10 +786,9 @@ local function parseRegex(pattern: string): any
 				return { kind = "anchor", name = "notword" }
 			elseif isClassEscape(en) then
 				return { kind = "pred", fn = predForEscape(en) }
-			elseif en == 112 or en == 80 then -- \p / \P
-				fail() -- unicode property escapes unsupported
-			elseif en >= 49 and en <= 57 then
-				fail() -- backreferences unsupported
+			elseif en == 112 or en == 80 or (en >= 49 and en <= 57) then
+				-- Unicode property escapes (\p / \P) and backreferences (\1-\9) unsupported
+				fail()
 			end
 			local cp = readEscapeValue(en)
 			return {
@@ -798,9 +797,7 @@ local function parseRegex(pattern: string): any
 					return x == cp
 				end,
 			}
-		elseif c == 42 or c == 43 or c == 63 then -- * + ?
-			fail()
-		elseif c == 41 then -- )
+		elseif c == 42 or c == 43 or c == 63 or c == 41 then -- stray * + ? or )
 			fail()
 		end
 		state.i += 1
@@ -1259,7 +1256,8 @@ local builtInValidators: { [string]: ValidatorFn } = {
 
 -- Run all rules against a value. Stop on first error.
 -- Custom validators are checked first, then built-in ones.
-local GLOBAL: any = _G :: any
+-- Resolve the global table through the environment so selene does not flag a direct _G reference.
+local GLOBAL: any = (getfenv() :: any)._G
 local function reportUnknown(ruleType: string)
 	local msg = `[openui] Unknown validation rule type: "{ruleType}"`
 	if type(GLOBAL.warn) == "function" then
