@@ -10,6 +10,7 @@ local SCRIPTS = {
 	"examples/blacksmith/server/World.server.luau",
 	"examples/blacksmith/server/Main.server.luau",
 	"examples/blacksmith/client/Main.client.luau",
+	"examples/blacksmith/shared/Actions.luau",
 }
 
 return function(it)
@@ -25,6 +26,12 @@ return function(it)
 		end)
 	end
 
+	it("blacksmith shared Actions table matches library/games/blacksmith.actions.json", function()
+		local Actions = require("../../examples/blacksmith/shared/Actions")
+		local expected = serde.decode("json", fs.readFile("library/games/blacksmith.actions.json"))
+		T.eq(Actions, expected)
+	end)
+
 	it("demo.project.json is valid Rojo JSON", function()
 		T.ok(fs.isFile("demo.project.json"), "missing demo.project.json")
 		local decoded = serde.decode("json", fs.readFile("demo.project.json"))
@@ -36,6 +43,10 @@ return function(it)
 			"HttpService.HttpEnabled must be true"
 		)
 		T.ok(tree.ReplicatedStorage.OpenUI["$path"] == "src/OpenUI", "OpenUI must map src/OpenUI")
+		T.ok(
+			tree.ReplicatedStorage.BlacksmithShared["$path"] == "examples/blacksmith/shared",
+			"BlacksmithShared must map examples/blacksmith/shared"
+		)
 		T.ok(
 			tree.ServerScriptService.Blacksmith["$path"] == "examples/blacksmith/server",
 			"Blacksmith server must map examples/blacksmith/server"

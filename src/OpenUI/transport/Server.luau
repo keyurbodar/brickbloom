@@ -47,11 +47,46 @@ Server.__index = Server
 local ACTION_COOLDOWN = 0.25
 local ACTION_LIMIT = 20
 local ACTION_WINDOW = 10
+local GAME_NAME_LIMIT = 80
+local GAME_ACTIONS_LIMIT = 3000
+local GAME_CATALOG_LIMIT = 4000
+local GAME_CONTEXT_LIMIT = 2000
 local ACTION_ERROR_MESSAGES: { [string]: string } = {
 	unknown_action = "Unknown action",
 	bad_params = "Invalid action",
 	rate_limited = "Too fast — please wait a moment",
 }
+
+-- Cuts at the last complete line inside the relay limit; a single oversized line
+-- is cut at the character limit.
+local function truncateGameText(text: string, limit: number): string
+	if #text <= limit then
+		return text
+	end
+	local cut: number? = nil
+	if string.sub(text, limit + 1, limit + 1) == "\n" then
+		cut = limit
+	else
+		local prefix = string.sub(text, 1, limit)
+		local lastNewline = string.find(prefix, "\n[^\n]*$")
+		if lastNewline ~= nil then
+			cut = lastNewline - 1
+		end
+	end
+	if cut ~= nil and cut > 0 then
+		return string.sub(text, 1, cut)
+	end
+	-- Never split a UTF-8 sequence: step back over continuation bytes.
+	cut = limit
+	while cut > 0 do
+		local nextByte = string.byte(text, cut + 1)
+		if nextByte == nil or nextByte < 0x80 or nextByte >= 0xC0 then
+			break
+		end
+		cut -= 1
+	end
+	return string.sub(text, 1, cut)
+end
 
 local function actionErrorMessage(code: any): string
 	if type(code) == "string" then
@@ -100,12 +135,18 @@ export type StreamPayload = {
 export type Remotes = { Stream: any, Action: any }
 export type TextFilter = (player: any) -> Filter.FilterBatch
 export type ActionHandler = (player: any, params: { [string]: any }) -> any
+export type GameOptions = {
+	name: string?,
+	catalog: any?, -- Assets catalog (has :toPrompt()) or a preformatted string
+	context: ((player: any) -> string)?,
+}
 export type Options = {
 	relayUrl: string,
 	secret: any, -- string, or a Secret from HttpService:GetSecret
 	remotes: Remotes?,
 	textFilter: (TextFilter | false)?,
 	actions: Actions.Declarations?,
+	game: GameOptions?,
 	http: any?,
 	runService: any?,
 	replicatedStorage: any?,
@@ -366,6 +407,8 @@ function Server.new(options: Options): any
 	self.logger = options.logger or defaultWarn
 	self.clock = options.clock or os.clock
 	self._actionValidator = if options.actions ~= nil then Actions.new(options.actions) else nil
+	self._actionsPrompt = if self._actionValidator ~= nil then self._actionValidator:prompt() else nil
+	self._game = options.game
 
 	if options.http ~= nil then
 		self.http = options.http
@@ -514,16 +557,73 @@ local function serverId(): string
 	return if type(jobId) == "string" and jobId ~= "" then jobId else "studio"
 end
 
+function Server._gamePayload(self: any, player: any): { [string]: string }?
+	local payload: { [string]: string } = {}
+
+	local actionsPrompt = self._actionsPrompt
+	if type(actionsPrompt) == "string" and actionsPrompt ~= "" then
+		payload.actions = truncateGameText(actionsPrompt, GAME_ACTIONS_LIMIT)
+	end
+
+	local gameOptions = self._game
+	if type(gameOptions) == "table" then
+		local name = gameOptions.name
+		if type(name) == "string" and name ~= "" then
+			payload.name = truncateGameText(name, GAME_NAME_LIMIT)
+		end
+
+		local catalog = gameOptions.catalog
+		local catalogText: string? = nil
+		if type(catalog) == "string" then
+			catalogText = catalog
+		elseif type(catalog) == "table" and type(catalog.toPrompt) == "function" then
+			local ok, result = pcall(function()
+				return catalog:toPrompt()
+			end)
+			if ok and type(result) == "string" then
+				catalogText = result
+			else
+				self:_log("[OpenUI] game.catalog failed:", result)
+			end
+		end
+		if catalogText ~= nil and catalogText ~= "" then
+			payload.catalog = truncateGameText(catalogText, GAME_CATALOG_LIMIT)
+		end
+
+		local contextFn = gameOptions.context
+		if type(contextFn) == "function" then
+			local ok, result = pcall(contextFn, player)
+			if ok then
+				if type(result) == "string" and result ~= "" then
+					payload.context = truncateGameText(result, GAME_CONTEXT_LIMIT)
+				end
+			else
+				self:_log("[OpenUI] game.context failed:", result)
+			end
+		end
+	end
+
+	if next(payload) == nil then
+		return nil
+	end
+	return payload
+end
+
 function Server._postAnswer(self: any, player: any, messages: { Message }): (string?, string?)
 	local snapshot: { Message } = {}
 	for i, message in ipairs(messages) do
 		snapshot[i] = { role = message.role, content = message.content }
 	end
-	local body = Json.encode({
+	local bodyTable: any = {
 		messages = snapshot,
 		playerId = tostring(player.UserId),
 		serverId = serverId(),
-	})
+	}
+	local game = self:_gamePayload(player)
+	if game ~= nil then
+		bodyTable.game = game
+	end
+	local body = Json.encode(bodyTable)
 	local response, requestErr = self:_request("POST", "/v1/answers", body, "application/json")
 	if response == nil then
 		return nil, "relay request failed: " .. tostring(requestErr)

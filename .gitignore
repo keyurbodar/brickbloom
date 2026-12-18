@@ -4,3 +4,4 @@ reference/
 node_modules/
 tools/preview/node_modules/
 build/
+relay/.dev.vars

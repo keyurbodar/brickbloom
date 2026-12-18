@@ -8,55 +8,73 @@ local ServerStorage = game:GetService("ServerStorage")
 local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 
-local OpenUI = require(ReplicatedStorage:WaitForChild("OpenUI") :: any) :: any
+local OpenUIFolder = ReplicatedStorage:WaitForChild("OpenUI") :: any
+local OpenUI = require(OpenUIFolder) :: any
+local Assets = require(OpenUIFolder:WaitForChild("assets")) :: any
+local Filter = require(OpenUIFolder:WaitForChild("transport"):WaitForChild("filter")) :: any
+local SharedFolder = ReplicatedStorage:WaitForChild("BlacksmithShared") :: any
+local Actions = require(SharedFolder:WaitForChild("Actions")) :: any
 
 local STARTING_COINS = 250
+local STARTING_LEVEL = 1
 
 local CATALOG = {
 	{
+		id = "iron_sword",
 		name = "Iron Sword",
 		kind = "sword",
 		price = 50,
+		currency = "coins",
 		rarity = "common",
 		color = Color3.fromRGB(178, 186, 198),
 		description = "A dependable starter blade.",
 	},
 	{
+		id = "steel_sword",
 		name = "Steel Sword",
 		kind = "sword",
 		price = 120,
+		currency = "coins",
 		rarity = "rare",
 		color = Color3.fromRGB(148, 186, 214),
 		description = "Sharper, lighter, and forged for real work.",
 	},
 	{
+		id = "emberblade",
 		name = "Emberblade",
 		kind = "sword",
 		price = 200,
+		currency = "coins",
 		rarity = "legendary",
 		color = Color3.fromRGB(255, 132, 48),
 		description = "Quenched in the forge's hottest coals.",
 	},
 	{
+		id = "oak_shield",
 		name = "Oak Shield",
 		kind = "shield",
 		price = 45,
+		currency = "coins",
 		rarity = "common",
 		color = Color3.fromRGB(136, 94, 54),
 		description = "Honest oak with iron rivets.",
 	},
 	{
+		id = "iron_bulwark",
 		name = "Iron Bulwark",
 		kind = "shield",
 		price = 95,
+		currency = "coins",
 		rarity = "rare",
 		color = Color3.fromRGB(120, 128, 140),
 		description = "A sturdy iron shield that turns most blows.",
 	},
 	{
+		id = "aegis_of_dawn",
 		name = "Aegis of Dawn",
 		kind = "shield",
 		price = 180,
+		currency = "coins",
 		rarity = "legendary",
 		color = Color3.fromRGB(236, 198, 96),
 		description = "A golden shield said to catch the first light.",
@@ -65,11 +83,13 @@ local CATALOG = {
 
 local QUESTS = {
 	{
+		id = "ember_ingots",
 		name = "Ember Ingots",
 		description = "Bring Brom three ember ingots from the forge.",
 		reward = 75,
 	},
 	{
+		id = "shield_of_the_watch",
 		name = "Shield of the Watch",
 		description = "Buy and equip a shield before sundown.",
 		reward = 100,
@@ -77,31 +97,45 @@ local QUESTS = {
 }
 
 local catalogByName: { [string]: any } = {}
+local catalogById: { [string]: any } = {}
 for _, item in CATALOG do
 	catalogByName[string.lower(item.name)] = item
+	catalogById[item.id] = item
 end
 
 local questByName: { [string]: any } = {}
+local questById: { [string]: any } = {}
 for _, quest in QUESTS do
 	questByName[string.lower(quest.name)] = quest
+	questById[quest.id] = quest
+end
+
+local function normalizeKey(raw: any): string?
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local value = string.lower(string.gsub(raw, "^%s+", ""))
+	value = string.lower(string.gsub(value, "%s+$", ""))
+	if value == "" then
+		return nil
+	end
+	return value
 end
 
 local function resolveItem(raw: any): any?
-	if type(raw) ~= "string" then
+	local key = normalizeKey(raw)
+	if key == nil then
 		return nil
 	end
-	local name = string.lower(string.gsub(raw, "^%s+", ""))
-	name = string.lower(string.gsub(name, "%s+$", ""))
-	return catalogByName[name]
+	return catalogById[key] or catalogByName[key]
 end
 
 local function resolveQuest(raw: any): any?
-	if type(raw) ~= "string" then
+	local key = normalizeKey(raw)
+	if key == nil then
 		return nil
 	end
-	local name = string.lower(string.gsub(raw, "^%s+", ""))
-	name = string.lower(string.gsub(name, "%s+$", ""))
-	return questByName[name]
+	return questById[key] or questByName[key]
 end
 
 -- ── Leaderstats ──────────────────────────────────────────────────────────────
@@ -134,8 +168,26 @@ local function setCoins(player: Player, amount: number)
 	player:SetAttribute("Coins", coins.Value)
 end
 
+local function getLevel(player: Player): number
+	local attr = player:GetAttribute("Level")
+	if type(attr) == "number" and attr == attr then
+		return math.max(1, math.floor(attr))
+	end
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		local level = leaderstats:FindFirstChild("Level")
+		if level and level:IsA("IntValue") then
+			return math.max(1, math.floor(level.Value))
+		end
+	end
+	return STARTING_LEVEL
+end
+
 local function setupPlayer(player: Player)
 	getCoinsValue(player)
+	if player:GetAttribute("Level") == nil then
+		player:SetAttribute("Level", STARTING_LEVEL)
+	end
 	local quests = Instance.new("Folder")
 	quests.Name = "Quests"
 	quests.Parent = player
@@ -145,6 +197,52 @@ for _, player in Players:GetPlayers() do
 	setupPlayer(player)
 end
 Players.PlayerAdded:Connect(setupPlayer)
+
+local function getActiveQuest(player: Player): string?
+	local attr = player:GetAttribute("ActiveQuest")
+	if type(attr) == "string" and attr ~= "" then
+		return attr
+	end
+	local questFolder = player:FindFirstChild("Quests")
+	if questFolder then
+		for _, child in questFolder:GetChildren() do
+			if child:IsA("StringValue") and child.Name ~= "" then
+				local quest = resolveQuest(child.Name)
+				return if quest ~= nil then quest.id else child.Name
+			end
+		end
+	end
+	return nil
+end
+
+local function getEquippedItem(player: Player): string?
+	local character = player.Character
+	if character == nil then
+		return nil
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Tool") then
+			local item = resolveItem(child.Name)
+			return if item ~= nil then item.id else child.Name
+		end
+	end
+	return nil
+end
+
+local function buildGameContext(player: Player): string
+	local coins = getCoinsValue(player).Value
+	local activeQuest = getActiveQuest(player)
+	local equipped = getEquippedItem(player)
+	local parts = {
+		string.format("Level %d apprentice", getLevel(player)),
+		string.format("%d coins", coins),
+		if activeQuest ~= nil then string.format("quest '%s' active", activeQuest) else "no active quest",
+		if equipped ~= nil then "equipped " .. equipped else "nothing equipped",
+	}
+	return table.concat(parts, ", ")
+end
+
+local gameCatalog = Assets.new(CATALOG)
 
 -- ── Remotes ──────────────────────────────────────────────────────────────────
 
@@ -194,6 +292,12 @@ local transportOk, serverOrErr = pcall(function()
 	return OpenUI.Server.new({
 		relayUrl = relayUrl or "",
 		secret = relaySecret or "",
+		actions = Actions,
+		game = {
+			name = "Brickbloom Blacksmith",
+			catalog = gameCatalog,
+			context = buildGameContext,
+		},
 	})
 end)
 local server: any = if transportOk then serverOrErr else nil
@@ -213,67 +317,29 @@ local function reply(player: Player, payload: { [string]: any })
 	return payload
 end
 
--- ── System prompt with live catalog + player state ──────────────────────────
+-- ── System prompt: persona, components and quest offers ─────────────────────
 
-local function buildSystemPrompt(player: Player): string
-	local coins = getCoinsValue(player).Value
+local function buildSystemPrompt(): string
 	local lines = {
 		"You are Brom the Blacksmith, a warm, gruff fantasy shopkeeper in the Roblox game Brickbloom.",
 		"Reply with ONLY valid OpenUI Lang. No markdown fences, no prose outside the UI.",
 		"Use the Brickbloom library components: Panel, Shop, ItemTile, Dialogue, Choice, Quest, Objective, Reward, Button, Grid, Card, Callout, Text, Title, Tag, Metric.",
-		string.format("The player currently has %d coins.", coins),
+		"If the player cannot afford something, say so in character and point them at cheaper wares.",
 		"",
-		"SERVER CATALOG — use these exact item names and prices, never invent prices or items:",
+		"AVAILABLE QUESTS (pass the quest id to @AcceptQuest):",
 	}
-	for _, item in CATALOG do
-		table.insert(
-			lines,
-			string.format(
-				"- %s (%s, %s): %d coins — %s",
-				item.name,
-				item.kind,
-				item.rarity,
-				item.price,
-				item.description
-			)
-		)
-	end
-	table.insert(lines, "")
-	table.insert(lines, "AVAILABLE QUESTS:")
 	for _, quest in QUESTS do
 		table.insert(
 			lines,
-			string.format("- %s: %s Reward: %d coins.", quest.name, quest.description, quest.reward)
+			string.format(
+				"- %s — %s: %s Reward: %d coins.",
+				quest.id,
+				quest.name,
+				quest.description,
+				quest.reward
+			)
 		)
 	end
-	table.insert(lines, "")
-	table.insert(lines, "Interactive actions handled by the game server:")
-	table.insert(
-		lines,
-		'- BuyItem with params { item = "<exact item name>", price = <exact catalog price> }.'
-	)
-	table.insert(lines, '- EquipItem with params { item = "<exact item name>" }.')
-	table.insert(lines, '- AcceptQuest with params { quest = "<exact quest title>" }.')
-	table.insert(lines, "Wire those actions to Shop/ItemTile/Button/Choice actions where appropriate.")
-	table.insert(
-		lines,
-		"If the player cannot afford something, say so in character and point them at cheaper wares."
-	)
-
-	local owned = {}
-	for _, container in { player:FindFirstChild("Backpack"), player.Character } do
-		if container then
-			for _, child in container:GetChildren() do
-				if child:IsA("Tool") then
-					table.insert(owned, child.Name)
-				end
-			end
-		end
-	end
-	if #owned > 0 then
-		table.insert(lines, "The player already owns: " .. table.concat(owned, ", ") .. ".")
-	end
-
 	return table.concat(lines, "\n")
 end
 
@@ -342,29 +408,26 @@ end
 -- ── Actions ──────────────────────────────────────────────────────────────────
 
 local function buyItem(player: Player, params: any)
-	if type(params) ~= "table" then
-		return reply(player, { ok = false, message = "BuyItem needs an item and a price." })
-	end
-	local item = resolveItem(params.item)
+	local itemId = if type(params) == "table" then params.itemId else nil
+	local item = resolveItem(itemId)
 	if item == nil then
 		return reply(player, { ok = false, message = "Brom doesn't stock that item." })
 	end
-	local price = tonumber(params.price)
-	if price == nil or price ~= item.price then
-		return reply(player, {
-			ok = false,
-			message = string.format("Wrong price — %s costs %d coins.", item.name, item.price),
-		})
+	local quantity = if type(params) == "table" and params.quantity ~= nil then params.quantity else 1
+	if type(quantity) ~= "number" or quantity < 1 or quantity ~= math.floor(quantity) then
+		return reply(player, { ok = false, message = "Quantity must be a whole number of at least 1." })
 	end
 
+	local totalPrice = item.price * quantity
 	local coins = getCoinsValue(player)
-	if coins.Value < item.price then
+	if coins.Value < totalPrice then
 		return reply(player, {
 			ok = false,
 			message = string.format(
-				"Not enough coins for %s. It costs %d and you have %d.",
+				"Not enough coins for %s%s. It costs %d and you have %d.",
 				item.name,
-				item.price,
+				if quantity > 1 then string.format(" x%d", quantity) else "",
+				totalPrice,
 				coins.Value
 			),
 		})
@@ -376,23 +439,32 @@ local function buyItem(player: Player, params: any)
 		backpack.Parent = player
 	end
 
-	setCoins(player, coins.Value - item.price)
-	local tool = makeTool(item)
-	tool.Parent = backpack
+	local remaining = coins.Value - totalPrice
+	setCoins(player, remaining)
+	for _ = 1, quantity do
+		local tool = makeTool(item)
+		tool.Parent = backpack
+	end
 
 	return reply(player, {
 		ok = true,
-		message = string.format("Bought %s for %d coins! %d coins left.", item.name, item.price, coins.Value),
+		message = string.format(
+			"Bought %s%s for %d coins! %d coins left.",
+			item.name,
+			if quantity > 1 then string.format(" x%d", quantity) else "",
+			totalPrice,
+			remaining
+		),
 		item = item.name,
-		price = item.price,
+		itemId = item.id,
+		quantity = quantity,
+		price = totalPrice,
 	})
 end
 
 local function equipItem(player: Player, params: any)
-	if type(params) ~= "table" then
-		return reply(player, { ok = false, message = "EquipItem needs an item." })
-	end
-	local item = resolveItem(params.item)
+	local itemId = if type(params) == "table" then params.itemId else nil
+	local item = resolveItem(itemId)
 	if item == nil then
 		return reply(player, { ok = false, message = "Brom doesn't recognize that item." })
 	end
@@ -416,27 +488,22 @@ local function equipItem(player: Player, params: any)
 	end
 
 	humanoid:EquipTool(tool)
-	return reply(player, { ok = true, message = string.format("Equipped %s.", item.name), item = item.name })
+	return reply(player, {
+		ok = true,
+		message = string.format("Equipped %s.", item.name),
+		item = item.name,
+		itemId = item.id,
+	})
 end
 
 local function acceptQuest(player: Player, params: any)
-	local questName: string? = nil
-	if type(params) == "table" then
-		local candidate = params.quest or params.title or params.name
-		if type(candidate) == "string" then
-			questName = candidate
-		end
+	local questId = if type(params) == "table" then params.questId else nil
+	local quest = resolveQuest(questId)
+	if quest == nil then
+		return reply(player, { ok = false, message = "Brom doesn't have that quest." })
 	end
 
-	local quest = resolveQuest(questName)
-	local displayName = if quest ~= nil then quest.name else questName
-	if displayName == nil or displayName == "" then
-		return reply(player, { ok = false, message = "Which quest would you like to accept?" })
-	end
-	if #displayName > 80 then
-		return reply(player, { ok = false, message = "That quest name is too long." })
-	end
-
+	local displayName = quest.name
 	local questFolder = player:FindFirstChild("Quests")
 	if not questFolder then
 		questFolder = Instance.new("Folder")
@@ -455,28 +522,29 @@ local function acceptQuest(player: Player, params: any)
 
 	local entry = Instance.new("StringValue")
 	entry.Name = displayName
-	entry.Value = if quest ~= nil then quest.description else "Accepted quest"
+	entry.Value = quest.description
 	entry.Parent = questFolder
-	player:SetAttribute("ActiveQuest", displayName)
+	player:SetAttribute("ActiveQuest", quest.id)
 
-	local rewardText = if quest ~= nil then string.format(" Reward: %d coins.", quest.reward) else ""
 	return reply(player, {
 		ok = true,
-		message = string.format("Quest accepted: %s.%s", displayName, rewardText),
+		message = string.format("Quest accepted: %s. Reward: %d coins.", displayName, quest.reward),
 		quest = displayName,
+		questId = quest.id,
 	})
 end
 
+local function comingSoon(player: Player, _params: any)
+	return reply(player, { ok = false, message = "Coming soon" })
+end
+
 if server ~= nil then
-	server:onAction("BuyItem", function(player: Player, params: any)
-		return buyItem(player, params)
-	end)
-	server:onAction("EquipItem", function(player: Player, params: any)
-		return equipItem(player, params)
-	end)
-	server:onAction("AcceptQuest", function(player: Player, params: any)
-		return acceptQuest(player, params)
-	end)
+	server:onAction("Buy", buyItem)
+	server:onAction("Equip", equipItem)
+	server:onAction("AcceptQuest", acceptQuest)
+	server:onAction("Craft", comingSoon)
+	server:onAction("Teleport", comingSoon)
+	server:onAction("Trade", comingSoon)
 end
 
 -- ── World prompt + sign ──────────────────────────────────────────────────────
@@ -578,11 +646,29 @@ local function renderSign(text: string, streaming: boolean, themeName: any)
 	signContent.Visible = text ~= ""
 end
 
+local function filterSignText(player: Player, text: string): string?
+	local ok, result = pcall(function()
+		return Filter.program(text, Filter.roblox(player, nil, "broadcast"))
+	end)
+	if not ok then
+		warn("[Blacksmith] Sign text filtering failed: " .. tostring(result))
+		return nil
+	end
+	if type(result) ~= "string" then
+		return nil
+	end
+	return result
+end
+
 SignPublishRemote.OnServerEvent:Connect(function(player: Player, text: any, streaming: any, themeName: any)
 	if type(text) ~= "string" or #text > 20000 then
 		return
 	end
-	latestSignText = text
+	local filtered = filterSignText(player, text)
+	if filtered == nil then
+		return
+	end
+	latestSignText = filtered
 	latestSignStreaming = streaming == true
 	renderSign(latestSignText, latestSignStreaming, themeName)
 end)
@@ -624,7 +710,7 @@ AskRemote.OnServerEvent:Connect(function(player: Player, text: any)
 	end
 
 	local messages = {
-		{ role = "system", content = buildSystemPrompt(player) },
+		{ role = "system", content = buildSystemPrompt() },
 		{ role = "user", content = question },
 	}
 	local ok, err = pcall(function()

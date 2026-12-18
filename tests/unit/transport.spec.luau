@@ -6,6 +6,8 @@ local Json = require("../../src/OpenUI/lang/json")
 local task = require("../../src/OpenUI/lang/task")
 local Server = require("../../src/OpenUI/transport/Server")
 local Client = require("../../src/OpenUI/transport/Client")
+local Actions = require("../../src/OpenUI/transport/actions")
+local Assets = require("../../src/OpenUI/assets")
 
 local function newSignal(): any
 	local signal: any = { _handlers = {} :: { any } }
@@ -206,6 +208,20 @@ local function sampleActions(): any
 			}
 		}
 	]])
+end
+
+local function completeLinesWithin(text: string, limit: number): string
+	local kept: { string } = {}
+	local length = 0
+	for line in string.gmatch(text .. "\n", "(.-)\n") do
+		local nextLength = if #kept == 0 then #line else length + 1 + #line
+		if nextLength > limit then
+			break
+		end
+		table.insert(kept, line)
+		length = nextLength
+	end
+	return table.concat(kept, "\n")
 end
 
 return function(it)
@@ -1202,5 +1218,301 @@ return function(it)
 		})
 		T.eq(appended, { "hello" })
 		client:destroy()
+	end)
+
+	it("posts the game payload with name, actions, catalog, and context", function()
+		local serverRemotes, _, sent = newRemotes()
+		local player = { UserId = 42 }
+		local posted: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				table.insert(posted, Json.decode(options.Body))
+				return jsonResponse(200, { id = "ans-game" })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		local catalog = Assets.new({
+			{
+				id = "iron_sword",
+				name = "Iron Sword",
+				price = 50,
+				currency = "coins",
+				rarity = "common",
+			},
+		})
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			game = {
+				name = "Brickbloom Blacksmith",
+				catalog = catalog,
+				context = function(contextPlayer: any)
+					T.eq(contextPlayer, player)
+					return "Level 1, 250 coins"
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function() end,
+		})
+
+		local id, err = server:ask(player, "what do you sell?")
+		T.eq(err, nil)
+		T.eq(id, "ans-game")
+		waitUntil(function()
+			return doneCount(sent, "ans-game") == 1
+		end, 2, "game payload answer")
+
+		T.eq(#posted, 1)
+		T.eq(posted[1].game, {
+			name = "Brickbloom Blacksmith",
+			actions = "Buy(itemId: string, quantity?: number) — Buy an item",
+			catalog = "Items (refer to items by id or name):\n- iron_sword | Iron Sword | 50 coins | common",
+			context = "Level 1, 250 coins",
+		})
+		server:destroy()
+	end)
+
+	it("truncates game fields to relay limits at line boundaries", function()
+		local serverRemotes, _, sent = newRemotes()
+		local player = { UserId = 7 }
+		local posted: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				table.insert(posted, Json.decode(options.Body))
+				return jsonResponse(200, { id = "ans-truncate" })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		local actionDecls: any = { actions = {} }
+		for i = 1, 80 do
+			actionDecls.actions[string.format("Action%02d", i)] = {
+				params = { id = "string" },
+				description = "Do a thing that takes enough characters to fill the line",
+			}
+		end
+		local actionsFull = Actions.new(actionDecls):prompt()
+		local catalogLines: { string } = {}
+		for i = 1, 140 do
+			table.insert(
+				catalogLines,
+				string.format("item_%03d | Item %03d | %d coins | common", i, i, i * 5)
+			)
+		end
+		local catalogFull = table.concat(catalogLines, "\n")
+		local contextLines: { string } = {}
+		for i = 1, 4 do
+			table.insert(contextLines, string.format("%02d", i) .. string.rep("x", 664))
+		end
+		local contextFull = table.concat(contextLines, "\n")
+		local longName = string.rep("N", 100)
+
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = actionDecls,
+			game = {
+				name = longName,
+				catalog = catalogFull,
+				context = function()
+					return contextFull
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function() end,
+		})
+
+		local id, err = server:ask(player, "truncate")
+		T.eq(err, nil)
+		T.eq(id, "ans-truncate")
+		waitUntil(function()
+			return doneCount(sent, "ans-truncate") == 1
+		end, 2, "truncated game answer")
+
+		T.eq(#posted, 1)
+		local game = posted[1].game
+		T.eq(game.name, string.sub(longName, 1, 80))
+		T.eq(game.actions, completeLinesWithin(actionsFull, 3000))
+		T.ok(#game.actions <= 3000, "actions must fit the relay limit")
+		T.ok(#game.actions < #actionsFull, "actions should be truncated")
+		T.eq(game.catalog, completeLinesWithin(catalogFull, 4000))
+		T.ok(#game.catalog <= 4000, "catalog must fit the relay limit")
+		T.ok(#game.catalog < #catalogFull, "catalog should be truncated")
+		T.eq(game.context, completeLinesWithin(contextFull, 2000))
+		T.eq(#game.context, 2000, "context should fill the limit exactly at a line boundary")
+		T.ok(#game.context < #contextFull, "context should be truncated")
+		server:destroy()
+	end)
+
+	it("never splits a UTF-8 character when cutting a game field", function()
+		local serverRemotes, _, sent = newRemotes()
+		local posted: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				table.insert(posted, Json.decode(options.Body))
+				return jsonResponse(200, { id = "ans-utf8" })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		-- "a" then 50 two-byte characters: byte 80 is the first byte of a pair.
+		local name = "a" .. string.rep("\u{E9}", 50)
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			game = { name = name },
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function() end,
+		})
+		local _, err = server:ask({ UserId = 11 }, "utf8")
+		T.eq(err, nil)
+		waitUntil(function()
+			return doneCount(sent, "ans-utf8") == 1
+		end, 2, "utf8 answer")
+		T.eq(posted[1].game.name, string.sub(name, 1, 79))
+		T.ok(utf8.len(posted[1].game.name) ~= nil, "name must stay valid UTF-8")
+		server:destroy()
+	end)
+
+	it("logs and omits game.context when the context function errors", function()
+		local serverRemotes, _, sent = newRemotes()
+		local player = { UserId = 9 }
+		local posted: { any } = {}
+		local logs: { string } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				table.insert(posted, Json.decode(options.Body))
+				return jsonResponse(200, { id = "ans-context-error" })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			game = {
+				name = "Demo",
+				context = function()
+					error("context exploded")
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function(...: any)
+				local parts: { string } = {}
+				for i = 1, select("#", ...) do
+					parts[i] = tostring(select(i, ...))
+				end
+				table.insert(logs, table.concat(parts, " "))
+			end,
+		})
+
+		local id, err = server:ask(player, "hello")
+		T.eq(err, nil)
+		T.eq(id, "ans-context-error")
+		waitUntil(function()
+			return doneCount(sent, "ans-context-error") == 1
+		end, 2, "context error answer")
+
+		T.eq(#posted, 1)
+		T.eq(posted[1].game, { name = "Demo" })
+		T.eq(posted[1].game.context, nil)
+		local found = false
+		for _, line in ipairs(logs) do
+			if
+				string.find(line, "game.context", 1, true) ~= nil
+				and string.find(line, "context exploded", 1, true) ~= nil
+			then
+				found = true
+			end
+		end
+		T.ok(found, "context error must be logged")
+		server:destroy()
+	end)
+
+	it("omits the game field when no game is configured", function()
+		local serverRemotes, _, sent = newRemotes()
+		local player = { UserId = 11 }
+		local posted: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				table.insert(posted, Json.decode(options.Body))
+				return jsonResponse(200, { id = "ans-no-game-" .. tostring(#posted) })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		local function makeServer(game: any): any
+			return Server.new({
+				textFilter = false,
+				relayUrl = "https://relay.test",
+				secret = "test-secret",
+				remotes = serverRemotes,
+				http = http,
+				runService = {
+					IsStudio = function()
+						return false
+					end,
+				},
+				game = game,
+				pollInterval = 0.005,
+				batchInterval = 0.005,
+				logger = function() end,
+			})
+		end
+
+		local server = makeServer(nil)
+		local id, err = server:ask(player, "hello")
+		T.eq(err, nil)
+		T.eq(id, "ans-no-game-1")
+		waitUntil(function()
+			return doneCount(sent, "ans-no-game-1") == 1
+		end, 2, "unset game answer")
+		T.eq(#posted, 1)
+		T.eq(posted[1].game, nil)
+		server:destroy()
+
+		local emptyServer = makeServer({})
+		local id2, err2 = emptyServer:ask(player, "hello again")
+		T.eq(err2, nil)
+		T.eq(id2, "ans-no-game-2")
+		waitUntil(function()
+			return doneCount(sent, "ans-no-game-2") == 1
+		end, 2, "empty game answer")
+		T.eq(#posted, 2)
+		T.eq(posted[2].game, nil)
+		emptyServer:destroy()
 	end)
 end

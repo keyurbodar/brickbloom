@@ -36,6 +36,9 @@
       "$className": "ReplicatedStorage",
       "OpenUI": {
         "$path": "src/OpenUI"
+      },
+      "BlacksmithShared": {
+        "$path": "examples/blacksmith/shared"
       }
     },
     "ServerScriptService": {
