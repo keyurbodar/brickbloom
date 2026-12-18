@@ -7,21 +7,25 @@ Cloudflare Worker (Hono) + one SQLite-backed Durable Object per answer. A Roblox
 All `/v1/*` requests require `Authorization: Bearer <RELAY_SECRET>`.
 
 - `GET /healthz` (no auth) → `{ "ok": true }`
-- `POST /v1/answers` body `{ "messages": [{ "role": "user", "content": "..." }] }` → `{ "id": "..." }`.
+- `POST /v1/answers` body `{ "messages": [{ "role": "user", "content": "..." }], "playerId"?: "...", "serverId"?: "..." }` → `{ "id": "..." }`.
   Creates a Durable Object named by a random UUID and starts generation inside the DO.
+  - `playerId` and `serverId` are optional non-empty strings identifying the caller. When present they are rate-limited independently through the `RateLimiter` Durable Object (one bucket per key): defaults are 6 answers/minute per player (`PLAYER_PER_MIN`) and 60 answers/minute per server (`SERVER_PER_MIN`). Over the limit returns `429 { "error": "rate_limited", "retryAfterMs": <number> }` with a `Retry-After` header. Requests without the corresponding id skip that quota.
+  - Prompts with any message content over 4000 characters return `413 { "error": "prompt too long" }`; conversations with more than 20 messages return `413 { "error": "too many messages" }`.
 - `GET /v1/answers/:id/stream` → `text/event-stream`. Replays stored chunks, then live ones:
   - `event: delta` / `data: {"seq":1,"text":"..."}`
   - `event: done` / `data: {"model":"..."}` (or `event: error` / `data: {"message":"..."}`)
 - `GET /v1/answers/:id/poll?after=<seq>` →
   `{ "chunks": [{ "seq": 1, "text": "..." }], "done": true, "model": "...", "error": "..." }`
   (`model` is present once a model has answered; `error` is present on failure; `done` is true for both `done` and `error` states). `after` is the last sequence number already received.
-- Unknown ids return `404 { "error": "not found" }`.
+- Unknown ids return `404 { "error": "not found" }`. Cleaned-up/expired answers return `404 { "error": "expired" }`.
 
 ## LLM and fallback chain
 
 - `LLM_BASE_URL` defaults to `https://opencode.ai/zen/go/v1`
 - `LLM_API_KEY` is a secret (local: `.dev.vars`, deployed: `wrangler secret put LLM_API_KEY`)
 - `LLM_MODELS` defaults to `iceman-contributor-free,subq-savant-1.4-free,hy4-flash`
+- `PLAYER_PER_MIN` defaults to `6`
+- `SERVER_PER_MIN` defaults to `60`
 
 Models are tried in order. The relay moves to the next model if the request fails before the first text token: any non-2xx HTTP status (including 404 unknown model, 429, 5xx), network error, empty stream, or a 20-second timeout to first byte/body data. Once a model has produced a token, errors are terminal instead of falling back, so output is never mixed across models. The winning model is stored and returned by poll and the `done` event. OpenCode Go requests include a stable `x-opencode-session` per answer and a client `User-Agent`, as required by that endpoint.
 
@@ -35,6 +39,10 @@ Each answer DO (`AnswerSession`) owns its SQLite database:
 
 - `meta(key, value)` stores `status`, `model`, `error`, `messages`, and `session_id`
 - `chunks(seq, text)` stores every non-empty text delta with an explicit increasing sequence number
+
+A second SQLite-backed DO class, `RateLimiter` (binding `RATE_LIMITER`), holds token-bucket state per caller key via `idFromName`. Its state is in the `v2` migration in `wrangler.jsonc`; the existing `v1` migration is unchanged.
+
+Answer cleanup runs through Durable Object alarms. Creating an answer sets an alarm for 15 minutes after creation; finishing (done or error) reschedules it for 10 minutes after finishing. When the alarm fires, it calls `deleteAll()` to wipe the answer's storage and leaves an `expired` tombstone so later poll/stream requests return `404 { "error": "expired" }` instead of looking like an unknown id.
 
 `POST /start` persists `running`, then starts `run()` via `this.ctx.waitUntil(...)` inside the DO and returns immediately. All LLM `fetch()` calls and SSE parsing happen inside the DO, not in the Worker request that created the answer. `ctx.waitUntil` keeps a DO from being evicted until its promise settles or up to 15 minutes (Cloudflare Durable Objects lifecycle docs), so generation does not depend on a connected SSE client. SSE endpoints and polling only read persisted chunks; they never own the LLM fetch.
 

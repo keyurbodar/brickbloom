@@ -1,13 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
+import type { RateLimiter } from "./rate-limiter";
 import { SYSTEM_PROMPT } from "./system-prompt.generated";
 
 export interface Env {
   ANSWER_SESSION: DurableObjectNamespace<AnswerSession>;
+  RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
   RELAY_SECRET: string;
   LLM_API_KEY: string;
   LLM_BASE_URL?: string;
   LLM_MODELS?: string;
+  PLAYER_PER_MIN?: string;
+  SERVER_PER_MIN?: string;
 }
+
+export const MAX_MESSAGE_COUNT = 20;
+export const MAX_PROMPT_CHARS = 4000;
+export const CREATION_CLEANUP_MS = 15 * 60 * 1000;
+export const FINISH_CLEANUP_MS = 10 * 60 * 1000;
 
 export interface ChatMessage {
   role: string;
@@ -83,9 +92,19 @@ async function safeResponseText(response: Response, limit = 400): Promise<string
 export class AnswerSession extends DurableObject<Env> {
   private readonly waiters = new Set<() => void>();
   private readonly encoder = new TextEncoder();
+  private schemaReady = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.ensureSchema();
+  }
+
+  private get sql() {
+    return this.ctx.storage.sql;
+  }
+
+  private ensureSchema(): void {
+    if (this.schemaReady) return;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS meta (
         key TEXT PRIMARY KEY,
@@ -96,10 +115,19 @@ export class AnswerSession extends DurableObject<Env> {
         text TEXT NOT NULL
       );
     `);
+    this.schemaReady = true;
   }
 
-  private get sql() {
-    return this.ctx.storage.sql;
+  private isExpired(): boolean {
+    return this.ctx.storage.kv.get<boolean>("expired") === true;
+  }
+
+  override async alarm(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    this.schemaReady = false;
+    // Tombstone so later poll/stream requests can distinguish an expired
+    // answer from an id that never existed.
+    this.ctx.storage.kv.put("expired", true);
   }
 
   private getMeta(key: string): string | undefined {
@@ -141,15 +169,20 @@ export class AnswerSession extends DurableObject<Env> {
     for (const wake of pending) wake();
   }
 
-  private finishDone(): void {
+  private async finishDone(): Promise<void> {
+    if (this.getMeta("status") !== "running") return;
+    await this.ctx.storage.setAlarm(Date.now() + FINISH_CLEANUP_MS);
     if (this.getMeta("status") !== "running") return;
     this.setMeta("status", "done");
     this.notify();
   }
 
-  private finishError(message: string): void {
+  private async finishError(message: string): Promise<void> {
     const status = this.getMeta("status");
     if (status === "done" || status === "error") return;
+    await this.ctx.storage.setAlarm(Date.now() + FINISH_CLEANUP_MS);
+    const latest = this.getMeta("status");
+    if (latest === "done" || latest === "error") return;
     this.setMeta("error", message);
     this.setMeta("status", "error");
     this.notify();
@@ -171,6 +204,11 @@ export class AnswerSession extends DurableObject<Env> {
   }
 
   private async handleStart(request: Request): Promise<Response> {
+    if (this.isExpired()) {
+      return Response.json({ error: "expired" }, { status: 404 });
+    }
+    this.ensureSchema();
+
     let payload: { messages?: unknown };
     try {
       payload = (await request.json()) as { messages?: unknown };
@@ -196,6 +234,17 @@ export class AnswerSession extends DurableObject<Env> {
       );
     }
 
+    if (messages.length > MAX_MESSAGE_COUNT) {
+      return Response.json({ error: "too many messages" }, { status: 413 });
+    }
+    if (
+      messages.some(
+        (message) => (message as ChatMessage).content.length > MAX_PROMPT_CHARS,
+      )
+    ) {
+      return Response.json({ error: "prompt too long" }, { status: 413 });
+    }
+
     if (this.getMeta("status")) {
       return Response.json({ ok: true, alreadyStarted: true });
     }
@@ -203,14 +252,15 @@ export class AnswerSession extends DurableObject<Env> {
     this.setMeta("status", "running");
     this.setMeta("messages", JSON.stringify(messages));
     this.setMeta("session_id", crypto.randomUUID());
+    await this.ctx.storage.setAlarm(Date.now() + CREATION_CLEANUP_MS);
 
     // Generation runs inside the DO, independently of any client connection.
     // waitUntil keeps the DO alive until the promise settles (or 15 minutes).
     this.ctx.waitUntil(
-      this.run(messages as ChatMessage[]).catch((error: unknown) => {
+      this.run(messages as ChatMessage[]).catch(async (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         console.error("[answer] unexpected generation failure", message);
-        this.finishError(message);
+        await this.finishError(message);
       }),
     );
 
@@ -220,7 +270,7 @@ export class AnswerSession extends DurableObject<Env> {
   private async run(messages: ChatMessage[]): Promise<void> {
     const apiKey = this.env.LLM_API_KEY;
     if (!apiKey) {
-      this.finishError("LLM_API_KEY is not configured");
+      await this.finishError("LLM_API_KEY is not configured");
       return;
     }
 
@@ -237,13 +287,13 @@ export class AnswerSession extends DurableObject<Env> {
     for (const model of models) {
       try {
         await this.streamModel(endpoint, apiKey, model, chatMessages, sessionId);
-        this.finishDone();
+        await this.finishDone();
         return;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (error instanceof CommittedStreamError) {
           console.error(`[answer] model ${model} failed mid-stream: ${message}`);
-          this.finishError(`${model}: ${message}`);
+          await this.finishError(`${model}: ${message}`);
           return;
         }
         console.warn(`[answer] model ${model} failed before first token: ${message}`);
@@ -251,7 +301,7 @@ export class AnswerSession extends DurableObject<Env> {
       }
     }
 
-    this.finishError(`All models failed: ${failures.join("; ")}`);
+    await this.finishError(`All models failed: ${failures.join("; ")}`);
   }
 
   private async streamModel(
@@ -385,6 +435,10 @@ export class AnswerSession extends DurableObject<Env> {
   }
 
   private handlePoll(url: URL): Response {
+    if (this.isExpired()) {
+      return Response.json({ error: "expired" }, { status: 404 });
+    }
+    this.ensureSchema();
     const status = this.getMeta("status");
     if (!status) {
       return Response.json({ error: "not found" }, { status: 404 });
@@ -416,6 +470,10 @@ export class AnswerSession extends DurableObject<Env> {
   }
 
   private handleStream(): Response {
+    if (this.isExpired()) {
+      return Response.json({ error: "expired" }, { status: 404 });
+    }
+    this.ensureSchema();
     const status = this.getMeta("status");
     if (!status) {
       return Response.json({ error: "not found" }, { status: 404 });

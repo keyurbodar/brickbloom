@@ -1,9 +1,46 @@
 import { Hono } from "hono";
-import { AnswerSession, type Env } from "./answer-session";
+import {
+  AnswerSession,
+  MAX_MESSAGE_COUNT,
+  MAX_PROMPT_CHARS,
+  type Env,
+} from "./answer-session";
+import { RateLimiter } from "./rate-limiter";
 
-export { AnswerSession };
+export { AnswerSession, RateLimiter };
+
+const DEFAULT_PLAYER_PER_MIN = 6;
+const DEFAULT_SERVER_PER_MIN = 60;
 
 const app = new Hono<{ Bindings: Env }>();
+
+function parsePerMinute(value: string | undefined, fallback: number): number {
+  if (typeof value !== "string" || value.trim() === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return Math.floor(parsed);
+}
+
+async function checkRateLimit(
+  env: Env,
+  key: string,
+  limit: number,
+): Promise<Response | null> {
+  const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key));
+  const response = await stub.fetch("https://rate-limiter/consume", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit }),
+  });
+  if (response.status === 429) {
+    return response;
+  }
+  if (!response.ok) {
+    throw new Error(`rate limiter failed with status ${response.status}`);
+  }
+  await response.body?.cancel();
+  return null;
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
   const encoder = new TextEncoder();
@@ -30,9 +67,13 @@ app.use("/v1/*", async (c, next) => {
 });
 
 app.post("/v1/answers", async (c) => {
-  let payload: { messages?: unknown };
+  let payload: { messages?: unknown; playerId?: unknown; serverId?: unknown };
   try {
-    payload = (await c.req.json()) as { messages?: unknown };
+    const raw = (await c.req.json()) as unknown;
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+      return c.json({ error: "invalid json" }, 400);
+    }
+    payload = raw as { messages?: unknown; playerId?: unknown; serverId?: unknown };
   } catch {
     return c.json({ error: "invalid json" }, 400);
   }
@@ -53,6 +94,49 @@ app.post("/v1/answers", async (c) => {
       { error: "messages must be a non-empty array of {role, content} strings" },
       400,
     );
+  }
+
+  if (messages.length > MAX_MESSAGE_COUNT) {
+    return c.json({ error: "too many messages" }, 413);
+  }
+  if (
+    messages.some(
+      (message) =>
+        (message as { content: string }).content.length > MAX_PROMPT_CHARS,
+    )
+  ) {
+    return c.json({ error: "prompt too long" }, 413);
+  }
+
+  const { playerId, serverId } = payload;
+  if (
+    playerId !== undefined &&
+    (typeof playerId !== "string" || playerId.length === 0)
+  ) {
+    return c.json({ error: "playerId must be a non-empty string" }, 400);
+  }
+  if (
+    serverId !== undefined &&
+    (typeof serverId !== "string" || serverId.length === 0)
+  ) {
+    return c.json({ error: "serverId must be a non-empty string" }, 400);
+  }
+
+  if (typeof playerId === "string") {
+    const limited = await checkRateLimit(
+      c.env,
+      `player:${playerId}`,
+      parsePerMinute(c.env.PLAYER_PER_MIN, DEFAULT_PLAYER_PER_MIN),
+    );
+    if (limited) return limited;
+  }
+  if (typeof serverId === "string") {
+    const limited = await checkRateLimit(
+      c.env,
+      `server:${serverId}`,
+      parsePerMinute(c.env.SERVER_PER_MIN, DEFAULT_SERVER_PER_MIN),
+    );
+    if (limited) return limited;
   }
 
   const id = crypto.randomUUID();
