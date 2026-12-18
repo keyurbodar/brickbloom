@@ -13,6 +13,13 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local OpenUI = require(ReplicatedStorage:WaitForChild("OpenUI") :: any) :: any
+local Actions =
+	require(ReplicatedStorage:WaitForChild("BlacksmithShared"):WaitForChild("Actions") :: any) :: any
+
+-- The library must declare the same game actions as the server, or every
+-- @Buy/@Equip/@AcceptQuest in an answer parses as an unknown function and its
+-- button does nothing.
+local library = OpenUI.Components.create({ actions = Actions })
 local Themes = OpenUI.Themes or {}
 
 local remotes = ReplicatedStorage:WaitForChild("BlacksmithRemotes")
@@ -429,7 +436,7 @@ local function newSessionForAnswer(id: any)
 	local sessionTheme = currentTheme
 	local session = OpenUI.Session.new({
 		parent = panelContent,
-		library = OpenUI.library,
+		library = library,
 		theme = sessionTheme,
 		platform = platformInfo(),
 		callbacks = {

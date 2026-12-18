@@ -7,10 +7,12 @@
 --   server:onAction("BuyItem", function(player, params) ... end)
 --   server:ask(player, { { role = "user", content = "what swords do you sell?" } })
 --
--- Client (StarterPlayerScripts):
+-- Client (StarterPlayerScripts). Build the library from the same action
+-- declarations the server uses, so @Buy(...) and friends resolve:
+--   local library = OpenUI.Components.create({ actions = Actions })
 --   local client = OpenUI.Client.new({
 --     onAnswer = function(id)
---       return OpenUI.Session.new({ parent = panel, library = OpenUI.library, theme = OpenUI.Themes.fantasy })
+--       return OpenUI.Session.new({ parent = panel, library = library, theme = OpenUI.Themes.fantasy })
 --     end,
 --   })
 

@@ -319,7 +319,7 @@ Pass the catalog to each session as `assets = catalog` and/or to `Server.new` as
 ```lua
 local session = OpenUI.Session.new({
 	parent = panel,
-	library = OpenUI.library,
+	library = library, -- OpenUI.Components.create({ actions = declarations })
 	theme = OpenUI.Themes.fantasy,
 	assets = catalog,
 })

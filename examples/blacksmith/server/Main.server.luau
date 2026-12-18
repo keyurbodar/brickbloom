@@ -243,6 +243,8 @@ local function buildGameContext(player: Player): string
 end
 
 local gameCatalog = Assets.new(CATALOG)
+-- Declares the game actions so @Buy(...) in answers parses on the sign too.
+local signLibrary = OpenUI.Components.create({ actions = Actions })
 
 -- ── Remotes ──────────────────────────────────────────────────────────────────
 
@@ -620,7 +622,7 @@ local function renderSign(text: string, streaming: boolean, themeName: any)
 		local ok, result = pcall(function()
 			return OpenUI.Session.new({
 				parent = signContent,
-				library = OpenUI.library,
+				library = signLibrary,
 				theme = theme,
 				platform = { viewport = Vector2.new(420, 500), touch = false, gamepad = false },
 				callbacks = {
