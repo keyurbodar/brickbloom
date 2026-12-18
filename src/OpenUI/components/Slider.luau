@@ -86,6 +86,8 @@ local function component(props: any, ctx: any): any
 	local knobStrokeRef: any = nil
 	local trackStrokeRef: any = nil
 
+	local knobInset = hitHeight / 2
+
 	local function fractionFromInput(input: any): number?
 		local x = pointerX(input)
 		if x == nil then
@@ -104,8 +106,8 @@ local function component(props: any, ctx: any): any
 			end)
 			local left = if okLeft then xOf(absPos) else nil
 			local width = if okSize then xOf(absSize) else nil
-			if left ~= nil and width ~= nil and width > 0 then
-				return (x - left) / width
+			if left ~= nil and width ~= nil and width > knobInset * 2 then
+				return (x - left - knobInset) / (width - knobInset * 2)
 			end
 		end
 		return nil
@@ -274,7 +276,15 @@ local function component(props: any, ctx: any): any
 				setFromFraction(nextFraction)
 			end
 		end,
-	}, { trackBar, knob })
+	}, {
+		-- Half a knob of room at each end so the knob stays inside the slider at 0% and 100%.
+		V.h("UIPadding", {
+			PaddingLeft = UDim.new(0, knobInset),
+			PaddingRight = UDim.new(0, knobInset),
+		}),
+		trackBar,
+		knob,
+	})
 
 	local label = P.text(theme, {
 		name = "Label",

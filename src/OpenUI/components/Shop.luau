@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local Layout = require("./layout")
 
 local CURRENCY_GLYPHS: { [string]: string } = {
 	coins = "🪙",
@@ -43,46 +44,21 @@ local function priceLabel(amount: any, currency: any): string
 	return glyph .. " " .. formatNumber(amount)
 end
 
-local function viewportWidth(ctx: any): number
-	local vp = if ctx ~= nil and ctx.platform ~= nil then ctx.platform.viewport else nil
-	if vp == nil then
-		return 960
-	end
-	local ok, value = pcall(function()
-		return vp.X
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	ok, value = pcall(function()
-		return vp.x
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	ok, value = pcall(function()
-		return vp.width
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	return 960
-end
+-- Narrowest tile that still fits an icon, a two-line name, a price and a Buy button.
+local MIN_TILE_WIDTH = 136
 
-local function columnsFor(width: number): number
-	if width <= 480 then
-		return 2
-	elseif width < 1024 then
-		return 3
-	end
-	return 4
+local function columnsFor(innerWidth: number, gap: number): number
+	return math.clamp(math.floor((innerWidth + gap) / (MIN_TILE_WIDTH + gap)), 1, 4)
 end
 
 local function component(props: any, ctx: any): any
 	local theme = ctx.theme
 	local touch = ctx.platform ~= nil and ctx.platform.touch == true
-	local width = viewportWidth(ctx)
-	local columns = columnsFor(width)
+	local gap = theme.space.md
+	-- Inside this Shop's own padding.
+	local innerWidth = Layout.contentWidth(ctx, theme) - theme.space.lg * 2
+	local columns = columnsFor(innerWidth, gap)
+	local tileWidth = (innerWidth - gap * (columns - 1)) / columns
 	local title = if not Js.isNullish(props.title) then tostring(props.title) else ""
 	local currency = if not Js.isNullish(props.currency) then tostring(props.currency) else "coins"
 
@@ -91,7 +67,7 @@ local function component(props: any, ctx: any): any
 		name = "ShopTitle",
 		text = title,
 		role = "display",
-		size = if width <= 480 then "xl" else "xxl",
+		size = if Layout.isNarrow(ctx) then "xl" else "xxl",
 		color = theme.color.text,
 	})
 	local titleStack = P.stack(theme, {
@@ -123,7 +99,6 @@ local function component(props: any, ctx: any): any
 		align = "center",
 	}, headerChildren)
 
-	local gap = theme.space.md
 	local rawItems = props.items
 	if type(rawItems) == "table" then
 		for _, item in rawItems do
@@ -138,7 +113,9 @@ local function component(props: any, ctx: any): any
 			end
 		end
 	end
-	local items = ctx.renderList(rawItems, { currency = currency })
+	local tileScope = Layout.scopeWithWidth(ctx, tileWidth)
+	tileScope.currency = currency
+	local items = ctx.renderList(rawItems, tileScope)
 	local tileHeight = theme.space.xl * 12 + theme.space.lg * 2 + (if touch then theme.space.md else 0)
 	local gridProps: { [string]: any } = {
 		Name = "ItemGrid",

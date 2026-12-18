@@ -296,6 +296,8 @@ return function(it)
 		T.eq(panel.screenGui.ZIndexBehavior, Enum.ZIndexBehavior.Sibling)
 
 		T.eq(panel.mode, "side")
+		T.eq(panel:contentWidth(), panel.layoutInfo.width - panel.padding * 2)
+		T.ok(panel:contentWidth() > 0 and panel:contentWidth() < panel.layoutInfo.width)
 		local container = panel.container
 		T.eq(container.Visible, false)
 		T.eq(container.BackgroundColor3, theme.color.surface)

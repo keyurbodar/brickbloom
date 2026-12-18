@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local Layout = require("./layout")
 
 local function stringProp(value: any): string
 	if value == nil or value == Js.null then
@@ -52,17 +53,7 @@ local function component(props: any, ctx: any): any
 	local tone = toneFor(theme, icon, label)
 	local amountText = formatNumber(amount)
 
-	local viewportWidth = 390
-	local viewport = if ctx ~= nil and ctx.platform ~= nil then ctx.platform.viewport else nil
-	if viewport ~= nil then
-		local ok, x = pcall(function()
-			return viewport.X
-		end)
-		if ok and type(x) == "number" and x > 0 then
-			viewportWidth = x
-		end
-	end
-	local maxChipWidth = math.max(theme.text.md * 8, viewportWidth - theme.space.lg * 2)
+	local maxChipWidth = math.max(theme.text.md * 8, Layout.contentWidth(ctx, theme))
 	local amountWidth =
 		math.max(theme.text.md * 2, math.ceil(#amountText * theme.text.md * 0.62) + theme.space.xs)
 	local fixedWidth = theme.text.lg + theme.space.md * 2 + theme.space.xs * 2 + amountWidth

@@ -3,6 +3,7 @@
 
 local Js = require("../lang/js")
 local P = require("./primitives")
+local Layout = require("./layout")
 
 local DANGER_WORDS = {
 	"delete",
@@ -19,32 +20,6 @@ local DANGER_WORDS = {
 	"transfer",
 	"disband",
 }
-
-local function viewportWidth(ctx: any): number
-	local vp = if ctx ~= nil and ctx.platform ~= nil then ctx.platform.viewport else nil
-	if vp == nil then
-		return 960
-	end
-	local ok, value = pcall(function()
-		return vp.X
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	ok, value = pcall(function()
-		return vp.x
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	ok, value = pcall(function()
-		return vp.width
-	end)
-	if ok and type(value) == "number" and value > 0 then
-		return value
-	end
-	return 960
-end
 
 local function isDangerous(title: string, text: string): boolean
 	local combined = string.lower(title .. " " .. text)
@@ -95,9 +70,9 @@ local function component(props: any, ctx: any): any
 		end,
 	})
 
-	local width = viewportWidth(ctx)
+	-- Side by side when each button keeps room for its label, stacked otherwise.
 	local buttons: any
-	if width <= 480 then
+	if Layout.contentWidth(ctx, theme) < 280 then
 		buttons = P.stack(theme, {
 			name = "ConfirmButtons",
 			direction = "vertical",

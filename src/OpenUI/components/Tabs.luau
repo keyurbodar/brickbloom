@@ -2,7 +2,12 @@
 -- Tabs: chunky tab strip that switches between Tab pages using local UI state.
 
 local Js = require("../lang/js")
+local V = require("../render/vnode")
 local P = require("./primitives")
+local Layout = require("./layout")
+
+local MIN_TAB_WIDTH = 88
+local SCROLL_TAB_WIDTH = 112
 
 local function readTab(item: any): { label: string, children: any }?
 	if type(item) ~= "table" or item == Js.null then
@@ -45,7 +50,12 @@ local function component(props: any, ctx: any): any
 	local height = if touch then 48 else 44
 	local count = math.max(1, #tabs)
 	local gap = theme.space.sm
-	local tabWidth = UDim2.new(1 / count, -(gap * (count - 1)) / count, 0, height)
+	-- Equal tabs while each keeps a readable width; past that the strip scrolls sideways.
+	local available = Layout.contentWidth(ctx, theme)
+	local scrolls = count * MIN_TAB_WIDTH + gap * (count - 1) > available
+	local tabWidth = if scrolls
+		then UDim2.fromOffset(SCROLL_TAB_WIDTH, height)
+		else UDim2.new(1 / count, -(gap * (count - 1)) / count, 0, height)
 	local buttons: { any } = {}
 	local disabled = ctx.isStreaming == true
 	for index, tab in tabs do
@@ -75,6 +85,25 @@ local function component(props: any, ctx: any): any
 		gap = gap,
 		align = "center",
 	}, buttons)
+	if scrolls then
+		strip.props.Size = UDim2.fromOffset(0, height)
+		strip.props.AutomaticSize = Enum.AutomaticSize.X
+		strip = V.h("ScrollingFrame", {
+			Name = "TabScroller",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, height + theme.space.sm),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			ScrollBarThickness = theme.space.xs,
+			ScrollBarImageColor3 = theme.color.textMuted,
+			ScrollBarImageTransparency = 0.35,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			ClipsDescendants = true,
+			Active = true,
+		}, { strip })
+	end
 
 	local active = tabs[selected]
 	local contentChildren = if active ~= nil then ctx.renderList(active.children, ctx.scope) else {}

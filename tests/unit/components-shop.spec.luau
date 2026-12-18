@@ -242,8 +242,8 @@ return function(it)
 		T.eq(#triggers, 0, "streaming click does nothing")
 	end)
 
-	it("Shop adapts grid columns to the viewport", function()
-		local function shopAt(width: number)
+	it("Shop fits as many tile columns as its panel width allows", function()
+		local function shopAt(width: number, contentWidth: number?)
 			local children = {}
 			for i = 1, 3 do
 				table.insert(
@@ -263,6 +263,7 @@ return function(it)
 					seenScope = childScope
 				end,
 			})
+			ctx.platform.contentWidth = contentWidth
 			local node = Shop.component({
 				title = "Ironforge Arms",
 				items = children,
@@ -284,12 +285,14 @@ return function(it)
 		T.ok(hasText(phone, "Ironforge Arms"), "shop title")
 		T.ok(hasText(phone, "🪙 245"), "balance pill")
 
-		local desktop, desktopColumns = shopAt(1280)
-		T.ok(desktopColumns >= 3, "at least 3 columns at 1280px")
-		T.ok(desktopColumns <= 4, "at most 4 columns on desktop")
-		local grid = findNamed(desktop, "Frame", "ItemGrid")
-		local layout = findNamed(grid, "UIGridLayout", "GridLayout")
-		T.ok(layout.props.CellSize.X.Scale <= 1 / 3 + 0.001, "cell width scales for columns")
+		-- Desktop answers live in a ~360-440px side sheet: still two tiles per row.
+		local desktop, desktopColumns, _, desktopScope = shopAt(1280)
+		T.eq(desktopColumns, 2, "the side sheet fits 2 columns")
+		T.ok(desktopScope.contentWidth >= 136, "tiles learn their own width")
+		-- A host that gives the answer a wide area gets more columns, capped at 4.
+		local _, wideColumns, wideLayout = shopAt(1280, 900)
+		T.eq(wideColumns, 4, "a 900px content area fits 4 columns")
+		T.ok(wideLayout.props.CellSize.X.Scale <= 1 / 4 + 0.001, "cell width scales for columns")
 		T.ok(findNamed(desktop, "Frame", "BalancePill") ~= nil, "balance pill present")
 	end)
 

@@ -313,6 +313,27 @@ return function(it)
 		T.ok(containsValue(phone, Theme.space.sm) or columnsOf(phone) == 2)
 	end)
 
+	it("Tabs share the width while they fit and scroll sideways when there are many", function()
+		local function tabsOf(count: number): any
+			local list = {}
+			for i = 1, count do
+				table.insert(list, element("Tab", { label = "Tab " .. i, children = {} }))
+			end
+			return Tabs.component({ tabs = list }, makeCtx())
+		end
+		local few = tabsOf(3)
+		T.eq(findHost(few, "ScrollingFrame", "TabScroller"), nil, "3 tabs share the strip")
+		T.ok(findHost(few, "TextButton", "TabButton1").props.Size.X.Scale > 0)
+
+		local many = tabsOf(60)
+		local scroller = findHost(many, "ScrollingFrame", "TabScroller")
+		T.ok(scroller ~= nil, "60 tabs scroll")
+		T.eq(scroller.props.ScrollingDirection, Enum.ScrollingDirection.X)
+		local last = findHost(many, "TextButton", "TabButton60")
+		T.eq(last.props.Size.X.Scale, 0)
+		T.eq(last.props.Size.X.Offset, 112)
+	end)
+
 	it("Tabs renders chunky tab buttons and switches content through ctx.state", function()
 		local ctx = makeCtx()
 		local tabsProp = {

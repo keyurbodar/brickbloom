@@ -4,6 +4,7 @@
 
 local Js = require("../lang/js")
 local P = require("./primitives")
+local Layout = require("./layout")
 local V = require("../render/vnode")
 
 local MAX_VISIBLE_ROWS = 8
@@ -87,20 +88,6 @@ local function isNumeric(value: any): boolean
 		return tonumber(value) ~= nil
 	end
 	return false
-end
-
-local function viewportWidth(ctx: any): number
-	local platform = if type(ctx) == "table" then ctx.platform else nil
-	local viewport = if type(platform) == "table" then platform.viewport else nil
-	if viewport ~= nil then
-		local ok, width = pcall(function()
-			return viewport.X
-		end)
-		if ok and type(width) == "number" and width > 0 then
-			return width
-		end
-	end
-	return 390
 end
 
 local function textNode(theme: any, props: any, width: number, height: number)
@@ -243,10 +230,10 @@ local function component(props: any, ctx: any): any
 		return emptyView(ctx)
 	end
 
-	local viewport = viewportWidth(ctx)
 	local horizontalPadding = theme.space.sm * 2
 	local columnGap = theme.space.sm
-	local available = math.max(theme.space.xl * 5, viewport - theme.space.lg * 2)
+	-- Fill the content width; wider tables scroll sideways inside it.
+	local available = math.max(theme.space.xl * 5, Layout.contentWidth(ctx, theme))
 
 	local headerHeight = theme.space.xl + theme.space.lg
 	local rowHeight = headerHeight + theme.space.xs

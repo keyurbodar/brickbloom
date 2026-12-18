@@ -112,7 +112,6 @@ local function buildRow(theme: any, row: Row, index: number, gap: number): any
 	local rankWidth = theme.text.lg * 2
 	local scoreWidth =
 		math.max(theme.text.md * 2, math.ceil(#scoreText * theme.text.sm * 0.62) + theme.space.xs)
-	local iconWidth = if row.icon ~= nil then theme.text.md + theme.space.xs else 0
 	local children: { any } = {
 		P.text(theme, {
 			name = "Rank",
@@ -136,22 +135,20 @@ local function buildRow(theme: any, row: Row, index: number, gap: number): any
 			})
 		)
 	end
-	local childCount = #children + 2
-	local nameOffset = -(rankWidth + scoreWidth + iconWidth + gap * (childCount - 1))
-	table.insert(
-		children,
-		P.text(theme, {
-			name = "Name",
-			text = row.name,
-			role = "body",
-			weight = "semibold",
-			size = "sm",
-			color = theme.color.text,
-			wrap = true,
-			layoutSize = UDim2.new(1, nameOffset, 0, 0),
-			automaticSize = Enum.AutomaticSize.Y,
-		})
-	)
+	-- The name takes whatever rank, icon and score leave, wrapping rather than pushing the score out.
+	local nameNode = P.text(theme, {
+		name = "Name",
+		text = row.name,
+		role = "body",
+		weight = "semibold",
+		size = "sm",
+		color = theme.color.text,
+		wrap = true,
+		layoutSize = UDim2.new(0, 0, 0, 0),
+		automaticSize = Enum.AutomaticSize.Y,
+	})
+	nameNode.children = { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) }
+	table.insert(children, nameNode)
 	table.insert(
 		children,
 		P.text(theme, {

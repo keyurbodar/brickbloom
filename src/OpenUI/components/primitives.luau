@@ -448,11 +448,12 @@ function P.icon(theme: Theme.Theme, opts: IconProps?): any
 	-- Interface marks (close, chevrons, check...) use the built-in vector icons so they look the
 	-- same on every device; `glyph` stays for content emoji supplied by the AI or the game.
 	if type(options.icon) == "string" then
-		local vector = Icon.vnode(options.icon, textSize, options.color or theme.color.text, {
+		local iconOptions: Icon.VNodeOptions = {
 			name = options.name,
 			layoutOrder = options.layoutOrder,
 			zIndex = options.zIndex,
-		})
+		}
+		local vector = Icon.vnode(options.icon, textSize, options.color or theme.color.text, iconOptions)
 		if vector ~= nil then
 			return vector
 		end
@@ -469,8 +470,10 @@ function P.icon(theme: Theme.Theme, opts: IconProps?): any
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
+		-- A fixed square, like the vector icons: an emoji sits in it at full size, and anything
+		-- longer than one glyph scales down to fit instead of pushing the layout around.
+		Size = UDim2.fromOffset(math.ceil(textSize * 1.2), math.ceil(textSize * 1.2)),
+		TextScaled = true,
 		TextStrokeTransparency = 1,
 		ZIndex = options.zIndex,
 		LayoutOrder = options.layoutOrder,
@@ -478,7 +481,18 @@ function P.icon(theme: Theme.Theme, opts: IconProps?): any
 	if wantsEnter(options) then
 		iconProps.Enter = enterFor(theme, { TextTransparency = 1 })
 	end
-	return V.h("TextLabel", iconProps)
+	return V.h("TextLabel", iconProps, {
+		V.h("UITextSizeConstraint", { MaxTextSize = textSize, MinTextSize = 1 }),
+	})
+end
+
+local BADGE_MAX_WIDTH = 240
+
+local function truncateAtEnd(): any
+	local ok, value = pcall(function()
+		return (Enum :: any).TextTruncate.AtEnd
+	end)
+	return if ok then value else nil
 end
 
 function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
@@ -512,6 +526,7 @@ function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
 		TextStrokeTransparency = 0.6,
 		TextStrokeColor3 = tone.stroke,
 		TextWrapped = false,
+		TextTruncate = truncateAtEnd(),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		Size = UDim2.fromOffset(0, 0),
@@ -522,7 +537,12 @@ function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
 		labelProps.Enter = enterFor(theme, { TextTransparency = 1 })
 	end
 
+	-- A badge is a short tag: past BADGE_MAX_WIDTH its label ends in "…".
+	local maxWidth = options.maxWidth or BADGE_MAX_WIDTH
+	local labelMax = math.max(theme.space.xl, maxWidth - theme.space.md * 2)
+
 	return V.h("Frame", rootProps, {
+		V.h("UISizeConstraint", { MaxSize = Vector2.new(maxWidth, math.huge) }),
 		V.h("UICorner", { CornerRadius = UDim.new(0, theme.radius.pill) }),
 		V.h("UIStroke", {
 			Color = tone.stroke,
@@ -535,7 +555,9 @@ function P.badge(theme: Theme.Theme, opts: BadgeProps?): any
 			PaddingTop = UDim.new(0, theme.space.sm),
 			PaddingBottom = UDim.new(0, theme.space.sm),
 		}),
-		V.h("TextLabel", labelProps),
+		V.h("TextLabel", labelProps, {
+			V.h("UISizeConstraint", { MaxSize = Vector2.new(labelMax, math.huge) }),
+		}),
 	})
 end
 
@@ -574,13 +596,6 @@ local function attachPress(inst: any, theme: Theme.Theme)
 	end)
 end
 
-local function truncateAtEnd(): any
-	local ok, value = pcall(function()
-		return (Enum :: any).TextTruncate.AtEnd
-	end)
-	return if ok then value else nil
-end
-
 function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 	local options: any = opts or {}
 	local touch = ctx ~= nil and ctx.platform ~= nil and ctx.platform.touch == true
@@ -598,11 +613,13 @@ function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 	local variant = options.variant or "primary"
 	local label = if options.label ~= nil then tostring(options.label) else ""
 	local actionKey = options.actionKey
-	local actionState = if actionKey ~= nil
-			and ctx ~= nil
-			and type(ctx.actionState) == "function"
-		then ctx.actionState(actionKey)
-		else nil
+	local actionState: any = nil
+	if actionKey ~= nil and ctx ~= nil then
+		local getActionState = ctx.actionState
+		if type(getActionState) == "function" then
+			actionState = getActionState(actionKey)
+		end
+	end
 	if actionState ~= nil then
 		if actionState.status == "busy" then
 			disabled = true

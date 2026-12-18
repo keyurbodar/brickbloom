@@ -566,7 +566,12 @@ return function(it)
 		T.eq(icon.props.Text, "⚡")
 		T.eq(icon.props.TextSize, theme.text.lg)
 		T.eq(icon.props.BackgroundTransparency, 1)
-		T.eq(icon.props.AutomaticSize, Enum.AutomaticSize.XY)
+		-- A fixed square that long glyph text scales down into.
+		local side = math.ceil(theme.text.lg * 1.2)
+		T.eq(icon.props.Size, UDim2.fromOffset(side, side))
+		T.eq(icon.props.TextScaled, true)
+		T.eq(icon.children[1].class, "UITextSizeConstraint")
+		T.eq(icon.children[1].props.MaxTextSize, theme.text.lg)
 		local defaultIcon = P.icon(theme, { glyph = "★" })
 		T.eq(defaultIcon.props.TextSize, theme.text.xl)
 

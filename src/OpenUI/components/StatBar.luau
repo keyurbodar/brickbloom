@@ -72,8 +72,6 @@ local function component(props: any, ctx: any): any
 		math.max(theme.text.md * 2, math.ceil(#valueText * theme.text.sm * 0.62) + theme.space.xs)
 
 	local headerChildren: { any } = {}
-	local fixedWidth = valueWidth
-	local gapCount = 1
 	if icon ~= "" then
 		table.insert(
 			headerChildren,
@@ -84,23 +82,20 @@ local function component(props: any, ctx: any): any
 				color = theme.color.text,
 			})
 		)
-		fixedWidth += theme.text.md + theme.space.xs
-		gapCount += 1
 	end
-	local labelWidth = math.max(0, -fixedWidth - gap * gapCount)
-	table.insert(
-		headerChildren,
-		P.text(theme, {
-			name = "Label",
-			text = label,
-			role = "heading",
-			size = "sm",
-			color = theme.color.text,
-			wrap = true,
-			layoutSize = UDim2.new(1, labelWidth, 0, 0),
-			automaticSize = Enum.AutomaticSize.Y,
-		})
-	)
+	-- The label takes whatever the icon and value leave, wrapping instead of pushing the value out.
+	local labelNode = P.text(theme, {
+		name = "Label",
+		text = label,
+		role = "heading",
+		size = "sm",
+		color = theme.color.text,
+		wrap = true,
+		layoutSize = UDim2.new(0, 0, 0, 0),
+		automaticSize = Enum.AutomaticSize.Y,
+	})
+	labelNode.children = { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) }
+	table.insert(headerChildren, labelNode)
 	table.insert(
 		headerChildren,
 		P.text(theme, {

@@ -903,6 +903,14 @@ function PanelHost._layout(self: any)
 	self.scroll.Size = self:_udim2(1, -(padding * 2), 1, -(scrollY + scrollBottomPadding))
 end
 
+-- Width of the area answers render into, for Session's platform.contentWidth so components
+-- size themselves to the sheet rather than the screen.
+function PanelHost.contentWidth(self: any): number
+	local info = self.layoutInfo
+	local width = if info ~= nil then info.width else 0
+	return math.max(0, width - self.padding * 2)
+end
+
 function PanelHost._watchCameraSignals(self: any)
 	if self.cameraConnection ~= nil then
 		disconnect(self.cameraConnection)

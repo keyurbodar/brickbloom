@@ -4,6 +4,7 @@
 local ChartGeometry = require("./chart-geometry")
 local Js = require("../lang/js")
 local P = require("./primitives")
+local Layout = require("./layout")
 local V = require("../render/vnode")
 
 local TONE_ORDER = { "primary", "success", "warning", "info", "danger" }
@@ -93,23 +94,9 @@ local function toneFor(theme: any, index: number): any
 	return theme.tone.neutral or theme.tone.primary
 end
 
-local function viewportWidth(ctx: any): number
-	local platform = if type(ctx) == "table" then ctx.platform else nil
-	local viewport = if type(platform) == "table" then platform.viewport else nil
-	if viewport ~= nil then
-		local ok, width = pcall(function()
-			return viewport.X
-		end)
-		if ok and type(width) == "number" and width > 0 then
-			return width
-		end
-	end
-	return 390
-end
-
+-- Plot area: the content width minus this chart's own panel padding.
 local function chartWidth(ctx: any, theme: any): number
-	local available = viewportWidth(ctx) - theme.space.lg * 2 - theme.space.md * 2
-	return math.max(theme.space.xl * 5, available)
+	return math.max(theme.space.xl * 5, Layout.contentWidth(ctx, theme) - theme.space.lg * 2)
 end
 
 local function plotHeightFor(theme: any): number
@@ -390,7 +377,7 @@ local function component(props: any, ctx: any): any
 	local categoryLabels: { any } = {}
 	local count = #labels
 	local labelWidth = math.max(theme.space.lg, plotWidth / math.max(count, 1))
-	local phone = viewportWidth(ctx) <= 430
+	local phone = Layout.isNarrow(ctx)
 	local maxChars = math.max(1, math.floor((labelWidth - theme.space.xs) / (theme.text.xs * 0.58)))
 	if phone then
 		maxChars = math.min(maxChars, 8)
