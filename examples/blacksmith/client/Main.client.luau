@@ -19,7 +19,7 @@ local remotes = ReplicatedStorage:WaitForChild("BlacksmithRemotes")
 local AskRemote = remotes:WaitForChild("Ask") :: RemoteEvent
 local OpenAskRemote = remotes:WaitForChild("OpenAsk") :: RemoteEvent
 local ReplyRemote = remotes:WaitForChild("Reply") :: RemoteEvent
-local SignPublishRemote = remotes:WaitForChild("SignPublish") :: RemoteEvent
+local SignThemeRemote = remotes:WaitForChild("SignTheme") :: RemoteEvent
 
 -- ── Theme helpers ────────────────────────────────────────────────────────────
 
@@ -414,9 +414,6 @@ local activeSession: any = nil
 local currentAnswerId: any = nil
 local awaitingAnswer = false
 local pendingThemeRefresh = false
-local lastPublishedText = ""
-local lastPublishedStreaming = true
-local lastPublishAt = 0
 
 local function platformInfo()
 	return {
@@ -467,9 +464,6 @@ client = OpenUI.Client.new({
 
 		local session = newSessionForAnswer(id)
 		activeSession = session
-		lastPublishedText = ""
-		lastPublishedStreaming = true
-		lastPublishAt = os.clock()
 		return session
 	end,
 })
@@ -496,10 +490,6 @@ local function refreshSessionTheme()
 	activeSession = nil
 	activeSession = newSessionForAnswer(id)
 	activeSession:setResponse(text, false)
-	lastPublishedText = text
-	lastPublishedStreaming = false
-	lastPublishAt = os.clock()
-	SignPublishRemote:FireServer(text, false, currentThemeName)
 end
 
 local function cycleTheme()
@@ -509,9 +499,11 @@ local function cycleTheme()
 	applyChromeTheme(currentTheme)
 	themeButton.Text = "🎨 " .. currentThemeName
 	refreshSessionTheme()
+	-- The server mirrors answers onto the sign; the client only picks the sign's theme.
+	SignThemeRemote:FireServer(currentThemeName)
 end
 
--- Keep the world sign in sync with the panel as the answer streams in.
+-- Apply a theme change that waited for the answer to finish streaming.
 RunService.Heartbeat:Connect(function()
 	if activeSession == nil or activeSession.destroyed then
 		return
@@ -527,21 +519,6 @@ RunService.Heartbeat:Connect(function()
 		end)
 		activeSession = newSessionForAnswer(id)
 		activeSession:setResponse(text, false)
-		lastPublishedText = text
-		lastPublishedStreaming = false
-		lastPublishAt = os.clock()
-		SignPublishRemote:FireServer(text, false, currentThemeName)
-		return
-	end
-
-	if text ~= "" and (text ~= lastPublishedText or streaming ~= lastPublishedStreaming) then
-		local now = os.clock()
-		if not streaming or now - lastPublishAt >= 0.12 then
-			lastPublishedText = text
-			lastPublishedStreaming = streaming
-			lastPublishAt = now
-			SignPublishRemote:FireServer(text, streaming, currentThemeName)
-		end
 	end
 end)
 
@@ -573,8 +550,6 @@ local function submitAsk()
 	currentAnswerId = nil
 	pendingThemeRefresh = false
 	awaitingAnswer = true
-	lastPublishedText = ""
-	lastPublishedStreaming = true
 	loadingFrame.Visible = true
 	panelContainer.Visible = true
 	backdrop.Visible = true

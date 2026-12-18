@@ -173,6 +173,9 @@ export type Options = {
 	maxHistory: number?,
 	clock: (() -> number)?,
 	logger: ((...any) -> ())?,
+	-- Called with the answer's filtered text so far each time more of it reaches the player.
+	-- Use it to mirror answers server-side (a world sign, logs) without trusting the client.
+	onAnswer: ((player: any, id: string, text: string, done: boolean, failed: boolean) -> ())?,
 }
 
 local function defaultWarn(...)
@@ -422,6 +425,7 @@ function Server.new(options: Options): any
 	self._actionValidator = if options.actions ~= nil then Actions.new(options.actions) else nil
 	self._actionsPrompt = if self._actionValidator ~= nil then self._actionValidator:prompt() else nil
 	self._game = options.game
+	self._onAnswer = options.onAnswer
 
 	if options.http ~= nil then
 		self.http = options.http
@@ -825,6 +829,20 @@ function Server._filterPending(self: any, job: any, final: boolean): string
 	return result
 end
 
+function Server._notifyAnswer(self: any, job: any, done: boolean, failed: boolean)
+	local hook = self._onAnswer
+	if hook == nil or self._players[job.player] == nil then
+		return
+	end
+	local text = job.sentText
+	task.spawn(function()
+		local ok, err = pcall(hook, job.player, job.id, text, done, failed)
+		if not ok then
+			self:_log("[OpenUI] onAnswer failed:", err)
+		end
+	end)
+end
+
 function Server._flushDelta(self: any, job: any)
 	if job.completed or job.sentLen == #job.rawText then
 		return
@@ -840,6 +858,7 @@ function Server._flushDelta(self: any, job: any)
 		text = text,
 		done = false,
 	})
+	self:_notifyAnswer(job, false, false)
 end
 
 function Server._appendChunk(self: any, job: any, text: string)
@@ -904,6 +923,7 @@ function Server._completeJob(self: any, job: any, err: string?)
 		payload.error = "answer_failed"
 	end
 	self:_fireStream(player, payload)
+	self:_notifyAnswer(job, true, err ~= nil)
 end
 
 function Server._deliverSse(self: any, job: any)

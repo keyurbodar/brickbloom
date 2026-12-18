@@ -260,7 +260,10 @@ end
 local AskRemote = makeRemote("Ask")
 local OpenAskRemote = makeRemote("OpenAsk")
 local ReplyRemote = makeRemote("Reply")
-local SignPublishRemote = makeRemote("SignPublish")
+local SignThemeRemote = makeRemote("SignTheme")
+
+-- Set further down, once the sign exists. Answers can't arrive before then.
+local mirrorToSign: (Player, string, string, boolean, boolean) -> () = function() end
 
 -- ── Transport config ─────────────────────────────────────────────────────────
 
@@ -305,6 +308,9 @@ local transportOk, serverOrErr = pcall(function()
 			catalog = gameCatalog,
 			context = buildGameContext,
 		},
+		onAnswer = function(player: Player, id: string, text: string, done: boolean, failed: boolean)
+			mirrorToSign(player, id, text, done, failed)
+		end,
 	})
 end)
 local server: any = if transportOk then serverOrErr else nil
@@ -596,7 +602,7 @@ local function themeFor(name: any): any
 	local themes = OpenUI.Themes or {}
 	if type(name) == "string" then
 		local candidate = themes[name]
-		if candidate ~= nil then
+		if type(candidate) == "table" then
 			return candidate
 		end
 	end
@@ -653,6 +659,9 @@ local function renderSign(text: string, streaming: boolean, themeName: any)
 	signContent.Visible = text ~= ""
 end
 
+local SIGN_STREAM_INTERVAL = 0.5
+local SIGN_THEME_COOLDOWN = 1
+
 local function filterSignText(player: Player, text: string): string?
 	local ok, result = pcall(function()
 		return Filter.program(text, Filter.roblox(player, nil, "broadcast"))
@@ -667,17 +676,75 @@ local function filterSignText(player: Player, text: string): string?
 	return result
 end
 
-SignPublishRemote.OnServerEvent:Connect(function(player: Player, text: any, streaming: any, themeName: any)
-	if type(text) ~= "string" or #text > 20000 then
+-- The sign shows the most recent answer anyone asked for. Text comes from the server's own
+-- copy of the answer (already filtered for the asker) and is filtered again for everyone
+-- nearby. Filtering yields, so one worker renders the newest pending text at a time.
+local signTarget: { player: Player, id: string, text: string, done: boolean }? = nil
+local signThemeName: string = "fantasy"
+local signWorking = false
+local lastSignRenderAt = 0
+
+local function runSignWorker()
+	if signWorking then
 		return
 	end
-	local filtered = filterSignText(player, text)
-	if filtered == nil then
+	signWorking = true
+	task.spawn(function()
+		while signTarget ~= nil do
+			local target = signTarget
+			signTarget = nil
+			if not target.done then
+				local wait = SIGN_STREAM_INTERVAL - (os.clock() - lastSignRenderAt)
+				if wait > 0 then
+					task.wait(wait)
+					-- A newer snapshot of the same answer replaces this one.
+					if signTarget ~= nil and signTarget.id == target.id then
+						continue
+					end
+				end
+			end
+			if target.player.Parent ~= nil then
+				local filtered = filterSignText(target.player, target.text)
+				if filtered ~= nil then
+					latestSignText = filtered
+					latestSignStreaming = not target.done
+					lastSignRenderAt = os.clock()
+					renderSign(latestSignText, latestSignStreaming, signThemeName)
+				end
+			end
+		end
+		signWorking = false
+	end)
+end
+
+mirrorToSign = function(player: Player, id: string, text: string, done: boolean, failed: boolean)
+	if failed or text == "" then
 		return
 	end
-	latestSignText = filtered
-	latestSignStreaming = streaming == true
-	renderSign(latestSignText, latestSignStreaming, themeName)
+	signTarget = { player = player, id = id, text = text, done = done }
+	runSignWorker()
+end
+
+local lastSignThemeAt: { [Player]: number } = {}
+
+SignThemeRemote.OnServerEvent:Connect(function(player: Player, themeName: any)
+	if type(themeName) ~= "string" or #themeName > 32 then
+		return
+	end
+	local themes = OpenUI.Themes or {}
+	if type(themes[themeName]) ~= "table" then
+		return
+	end
+	local now = os.clock()
+	local last = lastSignThemeAt[player]
+	if last ~= nil and now - last < SIGN_THEME_COOLDOWN then
+		return
+	end
+	lastSignThemeAt[player] = now
+	signThemeName = themeName
+	if latestSignText ~= "" then
+		renderSign(latestSignText, latestSignStreaming, signThemeName)
+	end
 end)
 
 -- ── Ask flow ─────────────────────────────────────────────────────────────────
@@ -688,6 +755,15 @@ AskRemote.OnServerEvent:Connect(function(player: Player, text: any)
 	if type(text) ~= "string" then
 		return
 	end
+	-- Rate-limit every request, valid or not, before doing any work on it.
+	local now = os.clock()
+	local last = lastAskAt[player]
+	if last ~= nil and now - last < 0.5 then
+		reply(player, { ok = false, source = "ask", message = "Give Brom a moment to think." })
+		return
+	end
+	lastAskAt[player] = now
+
 	local question = string.gsub(text, "^%s+", "")
 	question = string.gsub(question, "%s+$", "")
 	if question == "" then
@@ -698,14 +774,6 @@ AskRemote.OnServerEvent:Connect(function(player: Player, text: any)
 		reply(player, { ok = false, source = "ask", message = "That question is too long for Brom." })
 		return
 	end
-
-	local now = os.clock()
-	local last = lastAskAt[player]
-	if last ~= nil and now - last < 0.5 then
-		reply(player, { ok = false, source = "ask", message = "Give Brom a moment to think." })
-		return
-	end
-	lastAskAt[player] = now
 
 	if server == nil then
 		reply(player, {
@@ -734,4 +802,5 @@ end)
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastAskAt[player] = nil
+	lastSignThemeAt[player] = nil
 end)

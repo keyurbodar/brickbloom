@@ -1236,6 +1236,54 @@ return function(it)
 		client:destroy()
 	end)
 
+	it("reports each answer's filtered text to onAnswer", function()
+		local serverRemotes = newRemotes()
+		local seen: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				return jsonResponse(200, { id = "ans-hook" })
+			end
+			return jsonResponse(200, { chunks = { { seq = 1, text = 'root = Text("hi")' } }, done = true })
+		end)
+		local server = Server.new({
+			textFilter = function(_player: any)
+				return function(values: { string }): { string }
+					local out = {}
+					for i, value in values do
+						out[i] = string.upper(value)
+					end
+					return out
+				end
+			end,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			onAnswer = function(player, id, text, done, failed)
+				table.insert(seen, { player = player, id = id, text = text, done = done, failed = failed })
+			end,
+		})
+		local player = { UserId = 41 }
+		T.eq(server:ask(player, "hello"), "ans-hook")
+		waitUntil(function()
+			local last = seen[#seen]
+			return last ~= nil and last.done
+		end, 2, "onAnswer sees the finished answer")
+		local last = seen[#seen]
+		T.eq(last.player, player)
+		T.eq(last.id, "ans-hook")
+		T.eq(last.text, 'root = Text("HI")')
+		T.eq(last.failed, false)
+		server:destroy()
+	end)
+
 	it("keeps rejected questions out of history and sends players only an error code", function()
 		local serverRemotes, _, sent = newRemotes()
 		local posted: { any } = {}
