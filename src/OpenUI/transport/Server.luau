@@ -5,7 +5,6 @@
 --   local server = Server.new({
 --       relayUrl = "https://relay.example",
 --       secret = "shared-secret",
---       filter = function(player, text) return text end, -- optional
 --   })
 --   server:onAction("approveOrder", function(player, params) ... end)
 --   local answerId = server:ask(player, { { role = "user", content = "Show my orders" } })
@@ -22,12 +21,13 @@
 -- When `actions` declarations are passed to `Server.new`, incoming game actions are
 -- validated before their handler runs and rate-limited per player.
 --
--- `filter(player, text)` is applied to the final answer text before the done payload is sent.
--- It is currently a string-level hook; structured/filtering-aware streaming is planned.
--- Because already-sent deltas cannot be rewritten on the client, when a filter rewrites a
--- prefix that has already been streamed, the filter is applied to the remaining suffix.
+-- Roblox requires AI-written text shown to players to pass TextService filtering. Each
+-- answer streams through Filter.stream: only finished statements are sent, with their string
+-- literals filtered for that player (Filter.roblox). `textFilter = function(player) return
+-- filterBatch end` replaces it; `textFilter = false` turns filtering off (tests only).
 
 local Json = require("../lang/json")
+local Filter = require("./filter")
 local task = require("../lang/task")
 local Actions = require("./actions")
 
@@ -98,13 +98,13 @@ export type StreamPayload = {
 	actionResult: ActionResult?,
 }
 export type Remotes = { Stream: any, Action: any }
-export type Filter = (player: any, text: string) -> string
+export type TextFilter = (player: any) -> Filter.FilterBatch
 export type ActionHandler = (player: any, params: { [string]: any }) -> any
 export type Options = {
 	relayUrl: string,
 	secret: any, -- string, or a Secret from HttpService:GetSecret
 	remotes: Remotes?,
-	filter: Filter?,
+	textFilter: (TextFilter | false)?,
 	actions: Actions.Declarations?,
 	http: any?,
 	runService: any?,
@@ -351,8 +351,17 @@ function Server.new(options: Options): any
 	self.rateLimit = options.rateLimit or 10
 	self.rateWindow = options.rateWindow or 60
 	self.maxHistory = options.maxHistory or 10
-	self.filter = options.filter or function(_player: any, text: string): string
-		return text
+	if options.textFilter == false then
+		self.textFilter = function(_player: any): Filter.FilterBatch
+			return function(values: { string }): { string }
+				return values
+			end
+		end
+	else
+		self.textFilter = options.textFilter
+			or function(player: any): Filter.FilterBatch
+				return Filter.roblox(player)
+			end
 	end
 	self.logger = options.logger or defaultWarn
 	self.clock = options.clock or os.clock
@@ -571,6 +580,10 @@ function Server._startDelivery(self: any, player: any, state: any, id: string)
 		state = state,
 		rawText = "",
 		sentLen = 0,
+		-- Filtered text already fired to the client, and the filter's streaming state.
+		sentText = "",
+		streamer = Filter.stream(self.textFilter(player)),
+		filtering = false,
 		flushScheduled = false,
 		completed = false,
 		streamClient = nil :: any,
@@ -605,18 +618,45 @@ function Server._fireStream(self: any, player: any, payload: StreamPayload)
 	end
 end
 
-function Server._flushDelta(self: any, job: any)
-	if job.completed then
-		return
+-- Feeds raw text received since the last call through the job's filter and returns the
+-- filtered text that is ready to send. TextService yields, so calls are serialized per job.
+function Server._filterPending(self: any, job: any, final: boolean): string
+	while job.filtering do
+		task.wait()
 	end
-	local delta = string.sub(job.rawText, job.sentLen + 1)
-	if delta == "" then
-		return
-	end
+	job.filtering = true
+	local raw = string.sub(job.rawText, job.sentLen + 1)
 	job.sentLen = #job.rawText
+	local ok, result = pcall(function(): string
+		local out = job.streamer:push(raw)
+		if final then
+			out ..= job.streamer:finish()
+		end
+		return out
+	end)
+	job.filtering = false
+	if not ok then
+		-- Never fall back to unfiltered text.
+		self:_log("[OpenUI] text filter failed:", result)
+		return ""
+	end
+	job.sentText ..= result
+	return result
+end
+
+function Server._flushDelta(self: any, job: any)
+	if job.completed or job.sentLen == #job.rawText then
+		return
+	end
+	-- Send even if the job completed while the filter yielded: _completeJob waits for this
+	-- filter call to finish, and firing happens before it resumes, so order is kept.
+	local text = self:_filterPending(job, false)
+	if text == "" then
+		return
+	end
 	self:_fireStream(job.player, {
 		id = job.id,
-		text = delta,
+		text = text,
 		done = false,
 	})
 end
@@ -662,37 +702,10 @@ function Server._completeJob(self: any, job: any, err: string?)
 	local state = job.state
 	local textPayload = ""
 
-	if err == nil then
-		local rawText = job.rawText
-		local ok, filtered = pcall(self.filter, player, rawText)
-		local finalText: string
-		if ok and type(filtered) == "string" then
-			finalText = filtered
-		else
-			self:_log("[OpenUI] answer filter failed:", filtered)
-			finalText = rawText
-		end
-
-		local sentRaw = string.sub(rawText, 1, job.sentLen)
-		if string.sub(finalText, 1, #sentRaw) == sentRaw then
-			textPayload = string.sub(finalText, #sentRaw + 1)
-		else
-			-- The filter rewrote text that was already streamed; apply it to the unsent tail.
-			local tail = string.sub(rawText, job.sentLen + 1)
-			local tailOk, filteredTail = pcall(self.filter, player, tail)
-			if tailOk and type(filteredTail) == "string" then
-				textPayload = filteredTail
-			else
-				textPayload = tail
-			end
-		end
-		job.sentLen = #rawText
-		if finalText ~= "" then
-			self:_appendHistory(state, { { role = "assistant", content = finalText } })
-		end
-	else
-		textPayload = string.sub(job.rawText, job.sentLen + 1)
-		job.sentLen = #job.rawText
+	-- Whatever arrived, including a partial answer before an error, goes out filtered.
+	textPayload = self:_filterPending(job, true)
+	if err == nil and job.sentText ~= "" then
+		self:_appendHistory(state, { { role = "assistant", content = job.sentText } })
 	end
 
 	state.active = false

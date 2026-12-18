@@ -228,16 +228,17 @@ return function(it)
 			T.eq(options.Headers.Accept, "text/event-stream")
 			task.delay(0.005, function()
 				client.MessageReceived:Fire(Json.encode({ seq = 1, text = "root = " }))
-				client.MessageReceived:Fire(Json.encode({ seq = 2, text = "Stack(" }))
+				client.MessageReceived:Fire(Json.encode({ seq = 2, text = "Stack([a])\na = " }))
 			end)
 			task.delay(0.07, function()
-				client.MessageReceived:Fire(Json.encode({ seq = 3, text = "[])" }))
+				client.MessageReceived:Fire(Json.encode({ seq = 3, text = "Stack([])" }))
 			end)
 			task.delay(0.14, function()
 				client.MessageReceived:Fire("event: done\ndata: {}")
 			end)
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test/",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -269,19 +270,21 @@ return function(it)
 
 		T.eq(#http.streams, 1)
 		T.eq(#http.requests, 1, "SSE path must not poll")
-		T.eq(table.concat(record.chunks), "root = Stack([])")
+		T.eq(table.concat(record.chunks), "root = Stack([a])\na = Stack([])")
 		T.ok(#record.chunks >= 2, "deltas should arrive in more than one batch")
 		T.ok(#record.chunks < 4, "deltas should be batched")
-		T.eq(record.chunks[1], "root = Stack(")
+		-- Only finished statements are sent while streaming (they are filtered as a unit).
+		T.eq(record.chunks[1], "root = Stack([a])\n")
 		T.eq(record.finishCount, 1)
 
 		local streamPayloads = {}
 		for _, entry in ipairs(sent) do
 			table.insert(streamPayloads, entry.payload)
 		end
+		-- The last statement has no trailing newline, so it is released with done.
 		T.eq(streamPayloads[#streamPayloads], {
 			id = "ans-sse",
-			text = "",
+			text = "a = Stack([])",
 			done = true,
 		})
 		T.eq(streamPayloads[1].done, false)
@@ -321,6 +324,7 @@ return function(it)
 			error("unexpected poll after=" .. tostring(after))
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -377,6 +381,7 @@ return function(it)
 			return jsonResponse(200, { chunks = { { seq = 1, text = "ok" } }, done = true })
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -427,6 +432,7 @@ return function(it)
 			return jsonResponse(200, { chunks = {}, done = true })
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -483,6 +489,7 @@ return function(it)
 			error("HTTP should not be called by actions")
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -556,6 +563,7 @@ return function(it)
 			return jsonResponse(200, { chunks = {}, done = true })
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -618,6 +626,7 @@ return function(it)
 			return jsonResponse(200, { chunks = {}, done = true })
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -648,7 +657,7 @@ return function(it)
 		server:destroy()
 	end)
 
-	it("applies the filter to the final answer text before done", function()
+	it("filters string literals of each finished statement for the asking player", function()
 		local serverRemotes, clientRemotes, sent = newRemotes()
 		local player = {}
 		local filterCalls: { any } = {}
@@ -658,7 +667,10 @@ return function(it)
 			end
 			if urlAfter(options.Url) == 0 then
 				return jsonResponse(200, {
-					chunks = { { seq = 1, text = "hello " }, { seq = 2, text = "world" } },
+					chunks = {
+						{ seq = 1, text = 'root = Text("hello' },
+						{ seq = 2, text = ' world")\nb = Text("bye")' },
+					},
 					done = true,
 				})
 			end
@@ -676,9 +688,15 @@ return function(it)
 			},
 			pollInterval = 0.005,
 			batchInterval = 0.05,
-			filter = function(filterPlayer: any, text: string)
-				table.insert(filterCalls, { player = filterPlayer, text = text })
-				return string.upper(text)
+			textFilter = function(filterPlayer: any)
+				return function(values: { string }): { string }
+					local out = {}
+					for i, value in values do
+						table.insert(filterCalls, { player = filterPlayer, text = value })
+						out[i] = string.upper(value)
+					end
+					return out
+				end
 			end,
 		})
 		local record: any = nil
@@ -698,10 +716,12 @@ return function(it)
 			return record ~= nil and record.finishCount == 1
 		end, 2, "filtered answer")
 
-		T.eq(#filterCalls, 1)
+		T.eq(#filterCalls, 2)
 		T.eq(filterCalls[1].player, player)
 		T.eq(filterCalls[1].text, "hello world")
-		T.eq(table.concat(record.chunks), "HELLO WORLD")
+		T.eq(filterCalls[2].text, "bye")
+		-- Identifiers and component names are untouched; only literals change.
+		T.eq(table.concat(record.chunks), 'root = Text("HELLO WORLD")\nb = Text("BYE")')
 		T.eq(doneCount(sent, "ans-filter"), 1)
 		client:destroy()
 		server:destroy()
@@ -719,6 +739,7 @@ return function(it)
 			error("unexpected poll in studio")
 		end, function(_client, _options, _index) end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -763,11 +784,11 @@ return function(it)
 		waitUntil(function()
 			return #http.streams == 2
 		end, 2, "second SSE client")
-		http.streams[2].client.MessageReceived:Fire(Json.encode({ seq = 1, text = "partial" }))
+		http.streams[2].client.MessageReceived:Fire(Json.encode({ seq = 1, text = "partial\nnext" }))
 		waitUntil(function()
 			return records["ans-active-2"] ~= nil
 		end, 2, "second session")
-		T.eq(table.concat(records["ans-active-2"].chunks), "partial")
+		T.eq(table.concat(records["ans-active-2"].chunks), "partial\n")
 
 		-- Client.destroy must destroy an in-flight session.
 		client:destroy()
@@ -790,6 +811,7 @@ return function(it)
 			return jsonResponse(200, { chunks = {}, done = true })
 		end)
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -826,6 +848,7 @@ return function(it)
 		local now = 0
 		local calls: { any } = {}
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -894,6 +917,7 @@ return function(it)
 		local player = {}
 		local calls = 0
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -954,6 +978,7 @@ return function(it)
 		local now = 100
 		local calls = 0
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -1010,6 +1035,7 @@ return function(it)
 		local now = 100
 		local calls = 0
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
@@ -1064,6 +1090,7 @@ return function(it)
 		local player = {}
 		local logs: { string } = {}
 		local server = Server.new({
+			textFilter = false,
 			relayUrl = "https://relay.test",
 			secret = "test-secret",
 			remotes = serverRemotes,
