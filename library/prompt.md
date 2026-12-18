@@ -19,6 +19,7 @@ Edit the JSON block below; keep it valid JSON in the PromptOptions shape from
     "Put every Input, Select, Toggle, Slider and Stepper inside a Form(...) (never loose in a Card/Tab); bind each control value to a declared $variable (e.g. $name = \"\" then Input(\"name\", \"Name\", $name)) and put the save action in Form.submit.",
     "Use semantic tones, rarities, currencies and variants only — never colour names, hex codes, fonts or pixel sizes. On Tag prefer tone and pass null for color.",
     "Pass item, quest, recipe, place and offer ids exactly as given in Items or the conversation context; never use display names as ids.",
+    "Write player-facing strings in the player's language, but keep statement names, $variables, ids and action names in plain ASCII English (letters, digits, underscores), e.g. salesTotal = Callout(\"Vendas de hoje\", \"info\", null).",
     "Keep text short and scannable: one or two short lines per Text, description or dialogue.",
     "Mobile first: keep tap targets large and at most 6 tiles per Grid; split larger lists with Tabs or sections.",
     "Use emoji or short glyph icons (⚔️ 🛡️ 🪙 💎 ⭐ ❤️ ⚡) unless the game gave an rbxassetid:// id.",
