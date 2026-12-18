@@ -270,7 +270,7 @@ end
 function Session.destroy(self: any)
 	self.destroyed = true
 	if self.unsubscribe then
-		self.unsubscribe()
+		(self.unsubscribe :: any)()
 	end
 	self.runtime.unmount()
 	self.reconciler:unmount(self.mounted)

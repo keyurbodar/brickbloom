@@ -118,7 +118,7 @@ local function setProp(self: Reconciler, node: Mounted, name: string, value: any
 	end
 	if value == nil then
 		if old ~= nil then
-			inst[name] = self:defaultValue(node.vnode.class, name)
+			inst[name] = self:defaultValue(node.vnode.class :: string, name)
 		end
 		return
 	end
@@ -252,7 +252,7 @@ function mount(
 		reconcileChildren(self, node, v.children or {}, inst, scope)
 		inst.Parent = parent
 		if v.props and v.props.Ref then
-			v.props.Ref(inst)
+			(v.props.Ref :: any)(inst)
 		end
 		playEnter(self, node)
 	else
