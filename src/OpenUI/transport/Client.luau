@@ -12,13 +12,22 @@
 --   client:destroy()
 
 local Client = {}
+
+-- Finished answers kept for late action results (older ones are dropped).
+local MAX_FINISHED = 10
 Client.__index = Client
 
+export type ActionResult = {
+	name: string,
+	ok: boolean,
+	message: string?,
+}
 export type StreamPayload = {
 	id: string,
 	text: string?,
 	done: boolean?,
 	error: string?,
+	actionResult: ActionResult?,
 }
 export type SessionLike = {
 	append: any,
@@ -84,6 +93,8 @@ function Client.new(options: Options): any
 	local self = setmetatable({}, Client) :: any
 	self.onAnswer = options.onAnswer
 	self.sessions = {} :: { [string]: any }
+	self._finishedSessions = {} :: { [string]: any }
+	self._finishedOrder = {} :: { string }
 
 	if options.remotes ~= nil then
 		self.remotes = options.remotes
@@ -106,6 +117,19 @@ function Client._onStream(self: any, payload: any)
 		return
 	end
 	local id = payload.id
+	if payload.actionResult ~= nil then
+		if type(payload.actionResult) == "table" then
+			local session = self.sessions[id] or self._finishedSessions[id]
+			if session ~= nil then
+				local actionResultFn = session.actionResult
+				if type(actionResultFn) == "function" then
+					session:actionResult(payload.actionResult)
+				end
+			end
+		end
+		return
+	end
+
 	local session = self.sessions[id]
 	if session == nil then
 		session = self.onAnswer(id)
@@ -128,6 +152,12 @@ function Client._onStream(self: any, payload: any)
 	if payload.done == true or errored then
 		session:finish()
 		self.sessions[id] = nil
+		-- Keep a few finished answers so late action results still reach them.
+		self._finishedSessions[id] = session
+		table.insert(self._finishedOrder, id)
+		while #self._finishedOrder > MAX_FINISHED do
+			self._finishedSessions[table.remove(self._finishedOrder, 1) :: string] = nil
+		end
 	end
 end
 
@@ -143,7 +173,7 @@ function Client.destroy(self: any)
 		end)
 		self._connection = nil
 	end
-	for id, session in pairs(self.sessions) do
+	local function destroySession(session: any)
 		local sessionAny: any = session
 		local destroyFn = sessionAny.destroy :: ((any) -> ())?
 		if destroyFn ~= nil then
@@ -151,7 +181,14 @@ function Client.destroy(self: any)
 				destroyFn(sessionAny)
 			end)
 		end
+	end
+	for id, session in pairs(self.sessions) do
+		destroySession(session)
 		self.sessions[id] = nil
+	end
+	for id, session in pairs(self._finishedSessions) do
+		destroySession(session)
+		self._finishedSessions[id] = nil
 	end
 end
 

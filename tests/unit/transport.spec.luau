@@ -135,8 +135,13 @@ local function newFakeHttp(onRequest: (any, number) -> any, onCreateStream: ((an
 end
 
 local function newSessionRecorder(): (any, any)
-	local record: any =
-		{ chunks = {} :: { string }, chunkTimes = {} :: { number }, finishCount = 0, destroyCount = 0 }
+	local record: any = {
+		chunks = {} :: { string },
+		chunkTimes = {} :: { number },
+		actionResults = {} :: { any },
+		finishCount = 0,
+		destroyCount = 0,
+	}
 	local session: any = {}
 	function session:append(text: string)
 		table.insert(record.chunks, text)
@@ -144,6 +149,9 @@ local function newSessionRecorder(): (any, any)
 	end
 	function session:finish()
 		record.finishCount += 1
+	end
+	function session:actionResult(result: any)
+		table.insert(record.actionResults, result)
 	end
 	function session:destroy()
 		record.destroyCount += 1
@@ -185,6 +193,19 @@ end
 
 local function urlAnswerId(url: string): string
 	return string.match(url, "/answers/([^/]+)/") :: string
+end
+
+local function sampleActions(): any
+	return Json.decode([[
+		{
+			"actions": {
+				"Buy": {
+					"params": { "itemId": "string", "quantity?": "number" },
+					"description": "Buy an item"
+				}
+			}
+		}
+	]])
 end
 
 return function(it)
@@ -797,5 +818,362 @@ return function(it)
 		T.ok(err11 ~= nil and string.find(err11, "rate") ~= nil, "question rate limit rejection")
 		T.eq(posts, 10)
 		server:destroy()
+	end)
+
+	it("validated actions pass clean params to handlers and send success/failure results", function()
+		local serverRemotes, clientRemotes, sent = newRemotes()
+		local player = {}
+		local now = 0
+		local calls: { any } = {}
+		local server = Server.new({
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = newFakeHttp(function(_options, _index)
+				error("HTTP should not be called by actions")
+			end),
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			clock = function()
+				return now
+			end,
+			logger = function() end,
+		})
+		server:onAction("Buy", function(handlerPlayer: any, params: any): any
+			table.insert(calls, { player = handlerPlayer, params = params })
+			if params.itemId == "emberblade" then
+				return { ok = false, message = "Not enough coins" }
+			end
+			if params.itemId == "steel_sword" then
+				return true
+			end
+			return nil
+		end)
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				error("no answer expected for action results")
+			end,
+		})
+
+		client:sendAction("ans-1", {
+			type = "Buy",
+			params = { itemId = "iron_shortsword", quantity = 2, hacked = "extra" },
+		})
+		T.eq(#calls, 1)
+		T.eq(calls[1].player, player)
+		T.eq(calls[1].params, { itemId = "iron_shortsword", quantity = 2 })
+		T.eq(sent[1].payload, { id = "ans-1", actionResult = { name = "Buy", ok = true } })
+
+		now += 1
+		client:sendAction("ans-1", {
+			type = "Buy",
+			params = { itemId = "emberblade", quantity = 1 },
+		})
+		T.eq(#calls, 2)
+		T.eq(sent[2].payload, {
+			id = "ans-1",
+			actionResult = { name = "Buy", ok = false, message = "Not enough coins" },
+		})
+
+		now += 1
+		client:sendAction("ans-1", { type = "Buy", params = { itemId = "steel_sword" } })
+		T.eq(#calls, 3)
+		T.eq(sent[3].payload, { id = "ans-1", actionResult = { name = "Buy", ok = true } })
+
+		client:destroy()
+		server:destroy()
+	end)
+
+	it("invalid actions and params never reach handlers and return failure results", function()
+		local serverRemotes, clientRemotes, sent = newRemotes()
+		local player = {}
+		local calls = 0
+		local server = Server.new({
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = newFakeHttp(function(_options, _index)
+				error("HTTP should not be called by actions")
+			end),
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			logger = function() end,
+		})
+		server:onAction("Buy", function(_player: any, _params: any)
+			calls += 1
+		end)
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				error("no answer expected for action results")
+			end,
+		})
+
+		client:sendAction("ans-invalid", {
+			type = "GiveCoins",
+			params = { amount = 1000000000 },
+		})
+		client:sendAction("ans-invalid", { type = "Buy", params = { quantity = 1 } })
+		client:sendAction("ans-invalid", { type = "Buy", params = { itemId = 42 } })
+		client:sendAction("ans-invalid", {
+			type = "Buy",
+			params = { itemId = string.rep("a", 201) },
+		})
+		client:sendAction("ans-invalid", {
+			type = "Buy",
+			params = { itemId = "iron_shortsword", quantity = 1000000001 },
+		})
+		client:sendAction("ans-invalid", { type = "Buy", params = "not-a-table" })
+
+		T.eq(calls, 0, "invalid actions must never reach the handler")
+		T.eq(#sent, 6)
+		for index, entry in ipairs(sent) do
+			T.eq(entry.payload.id, "ans-invalid")
+			local result = entry.payload.actionResult
+			T.eq(result.ok, false, "rejection " .. tostring(index))
+			T.ok(type(result.message) == "string" and result.message ~= "", "player-facing message")
+		end
+		T.eq(sent[1].payload.actionResult.name, "GiveCoins")
+
+		client:destroy()
+		server:destroy()
+	end)
+
+	it("rate limits actions with a per-player cooldown and 20 per 10 seconds cap", function()
+		local serverRemotes, clientRemotes, sent = newRemotes()
+		local player = {}
+		local now = 100
+		local calls = 0
+		local server = Server.new({
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = newFakeHttp(function(_options, _index)
+				error("HTTP should not be called by actions")
+			end),
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			clock = function()
+				return now
+			end,
+			logger = function() end,
+		})
+		server:onAction("Buy", function(_handlerPlayer: any, _params: any)
+			calls += 1
+		end)
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				error("no answer expected for action results")
+			end,
+		})
+		local event = { type = "Buy", params = { itemId = "iron_shortsword" } }
+
+		client:sendAction("ans-rate", event)
+		T.eq(calls, 1)
+		T.eq(sent[#sent].payload.actionResult.ok, true)
+
+		client:sendAction("ans-rate", event)
+		T.eq(calls, 1, "cooldown rejects immediate repeat")
+		T.eq(sent[#sent].payload.actionResult.ok, false)
+
+		now += 0.24
+		client:sendAction("ans-rate", event)
+		T.eq(calls, 1, "cooldown rejects before 0.25s")
+		T.eq(sent[#sent].payload.actionResult.ok, false)
+
+		now += 0.01
+		client:sendAction("ans-rate", event)
+		T.eq(calls, 2, "cooldown allows at 0.25s")
+		T.eq(sent[#sent].payload.actionResult.ok, true)
+
+		client:destroy()
+		server:destroy()
+	end)
+
+	it("caps accepted actions at 20 per 10 seconds", function()
+		local serverRemotes, clientRemotes, sent = newRemotes()
+		local player = {}
+		local now = 100
+		local calls = 0
+		local server = Server.new({
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = newFakeHttp(function(_options, _index)
+				error("HTTP should not be called by actions")
+			end),
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			clock = function()
+				return now
+			end,
+			logger = function() end,
+		})
+		server:onAction("Buy", function(_handlerPlayer: any, _params: any)
+			calls += 1
+		end)
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				error("no answer expected for action results")
+			end,
+		})
+		local event = { type = "Buy", params = { itemId = "iron_shortsword" } }
+
+		for i = 1, 20 do
+			now = 100 + (i - 1) * 0.3
+			client:sendAction("ans-cap", event)
+			T.eq(sent[#sent].payload.actionResult.ok, true, "action " .. tostring(i))
+		end
+		T.eq(calls, 20)
+
+		now = 100 + 20 * 0.3
+		client:sendAction("ans-cap", event)
+		T.eq(calls, 20, "21st action within 10s is rejected")
+		T.eq(sent[#sent].payload.actionResult.ok, false)
+
+		now = 110.01
+		client:sendAction("ans-cap", event)
+		T.eq(calls, 21, "window expiry allows actions again")
+		T.eq(sent[#sent].payload.actionResult.ok, true)
+
+		client:destroy()
+		server:destroy()
+	end)
+
+	it("logs action handler errors and sends a generic player-facing message", function()
+		local serverRemotes, clientRemotes, sent = newRemotes()
+		local player = {}
+		local logs: { string } = {}
+		local server = Server.new({
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = newFakeHttp(function(_options, _index)
+				error("HTTP should not be called by actions")
+			end),
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			actions = sampleActions(),
+			logger = function(...: any)
+				local parts = {}
+				for i = 1, select("#", ...) do
+					parts[i] = tostring(select(i, ...))
+				end
+				table.insert(logs, table.concat(parts, " "))
+			end,
+		})
+		server:onAction("Buy", function(_player: any, _params: any)
+			error("secret database password leaked")
+		end)
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				error("no answer expected for action results")
+			end,
+		})
+
+		client:sendAction("ans-err", { type = "Buy", params = { itemId = "iron_shortsword" } })
+		T.eq(sent[1].payload, {
+			id = "ans-err",
+			actionResult = { name = "Buy", ok = false, message = "Something went wrong" },
+		})
+		local encoded = Json.encode(sent[1].payload)
+		T.ok(not string.find(encoded, "password"), "raw handler error must not reach the client")
+		local foundLog = false
+		for _, line in ipairs(logs) do
+			if string.find(line, "secret database password leaked", 1, true) ~= nil then
+				foundLog = true
+			end
+		end
+		T.ok(foundLog, "handler error is logged on the server")
+
+		client:destroy()
+		server:destroy()
+	end)
+
+	it("Client forwards action results to session:actionResult when available", function()
+		local serverRemotes, clientRemotes = newRemotes()
+		local player = {}
+		local onAnswerCalls = 0
+		local session, record = newSessionRecorder()
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				onAnswerCalls += 1
+				return session
+			end,
+		})
+
+		serverRemotes.Stream:FireClient(player, {
+			id = "ans-toast",
+			text = 'root = Text("hi")',
+			done = false,
+		})
+		local failure = { name = "Buy", ok = false, message = "Not enough coins" }
+		serverRemotes.Stream:FireClient(player, { id = "ans-toast", actionResult = failure })
+		T.eq(record.actionResults, { failure })
+
+		serverRemotes.Stream:FireClient(player, { id = "ans-toast", done = true })
+		T.eq(record.finishCount, 1)
+		local success = { name = "Buy", ok = true }
+		serverRemotes.Stream:FireClient(player, { id = "ans-toast", actionResult = success })
+		T.eq(record.actionResults, { failure, success })
+
+		serverRemotes.Stream:FireClient(player, {
+			id = "ans-missing",
+			actionResult = { name = "Buy", ok = true },
+		})
+		T.eq(onAnswerCalls, 1, "action results must not create a new session")
+		T.eq(#record.actionResults, 2)
+		T.eq(record.destroyCount, 0)
+		client:destroy()
+		T.eq(record.destroyCount, 1)
+	end)
+
+	it("Client ignores action results when a session has no actionResult method", function()
+		local serverRemotes, clientRemotes = newRemotes()
+		local player = {}
+		local appended: { string } = {}
+		local session: any = {
+			append = function(_self: any, text: string)
+				table.insert(appended, text)
+			end,
+			finish = function() end,
+		}
+		local client = Client.new({
+			remotes = clientRemotes(player),
+			onAnswer = function(_id: string)
+				return session
+			end,
+		})
+		serverRemotes.Stream:FireClient(player, { id = "ans-plain", text = "hello" })
+		serverRemotes.Stream:FireClient(player, {
+			id = "ans-plain",
+			actionResult = { name = "Buy", ok = false, message = "no" },
+		})
+		T.eq(appended, { "hello" })
+		client:destroy()
 	end)
 end

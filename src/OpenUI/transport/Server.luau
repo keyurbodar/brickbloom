@@ -17,6 +17,10 @@
 -- A shared budget of 450 requests/minute across all answers is enforced server-wide.
 -- Streamed payloads are fired on `ReplicatedStorage.OpenUI.Stream`:
 --   Stream:FireClient(player, { id, text = <new text since last fire>, done, error })
+--   Stream:FireClient(player, { id, actionResult = { name, ok, message? } })
+--
+-- When `actions` declarations are passed to `Server.new`, incoming game actions are
+-- validated before their handler runs and rate-limited per player.
 --
 -- `filter(player, text)` is applied to the final answer text before the done payload is sent.
 -- It is currently a string-level hook; structured/filtering-aware streaming is planned.
@@ -25,10 +29,13 @@
 
 local Json = require("../lang/json")
 local task = require("../lang/task")
+local Actions = require("./actions")
 
 -- Secret objects cannot be concatenated; they carry their own prefix API.
+local SECRET_TYPE = "Secret"
+
 local function bearer(secret: any): any
-	if typeof(secret) == "Secret" then
+	if typeof(secret) == SECRET_TYPE then
 		return secret:AddPrefix("Bearer ")
 	end
 	return "Bearer " .. secret
@@ -36,6 +43,39 @@ end
 
 local Server = {}
 Server.__index = Server
+
+local ACTION_COOLDOWN = 0.25
+local ACTION_LIMIT = 20
+local ACTION_WINDOW = 10
+local ACTION_ERROR_MESSAGES: { [string]: string } = {
+	unknown_action = "Unknown action",
+	bad_params = "Invalid action",
+	rate_limited = "Too fast — please wait a moment",
+}
+
+local function actionErrorMessage(code: any): string
+	if type(code) == "string" then
+		local message = ACTION_ERROR_MESSAGES[code]
+		if message ~= nil then
+			return message
+		end
+	end
+	return "Something went wrong"
+end
+
+local function normalizeActionResult(result: any): { ok: boolean, message: string? }
+	if type(result) == "table" then
+		local message: string? = nil
+		if type(result.message) == "string" and result.message ~= "" then
+			message = string.sub(result.message, 1, 200)
+		end
+		return { ok = result.ok ~= false, message = message }
+	end
+	if result == false then
+		return { ok = false, message = nil }
+	end
+	return { ok = true, message = nil }
+end
 
 export type Message = { role: string, content: string }
 export type ActionEvent = {
@@ -45,11 +85,17 @@ export type ActionEvent = {
 	formState: { [string]: any }?,
 	formName: string?,
 }
+export type ActionResult = {
+	name: string,
+	ok: boolean,
+	message: string?,
+}
 export type StreamPayload = {
 	id: string,
-	text: string,
-	done: boolean,
+	text: string?,
+	done: boolean?,
 	error: string?,
+	actionResult: ActionResult?,
 }
 export type Remotes = { Stream: any, Action: any }
 export type Filter = (player: any, text: string) -> string
@@ -59,6 +105,7 @@ export type Options = {
 	secret: any, -- string, or a Secret from HttpService:GetSecret
 	remotes: Remotes?,
 	filter: Filter?,
+	actions: Actions.Declarations?,
 	http: any?,
 	runService: any?,
 	replicatedStorage: any?,
@@ -289,7 +336,7 @@ function Server.new(options: Options): any
 	assert(type(options) == "table", "Server.new requires an options table")
 	assert(type(options.relayUrl) == "string" and options.relayUrl ~= "", "Server.new requires relayUrl")
 	assert(
-		type(options.secret) == "string" or typeof(options.secret) == "Secret",
+		type(options.secret) == "string" or typeof(options.secret) == SECRET_TYPE,
 		"Server.new requires secret (string or HttpService:GetSecret)"
 	)
 
@@ -309,6 +356,7 @@ function Server.new(options: Options): any
 	end
 	self.logger = options.logger or defaultWarn
 	self.clock = options.clock or os.clock
+	self._actionValidator = if options.actions ~= nil then Actions.new(options.actions) else nil
 
 	if options.http ~= nil then
 		self.http = options.http
@@ -362,6 +410,8 @@ function Server._playerState(self: any, player: any): any
 		state = {
 			history = {} :: { Message },
 			questions = {} :: { number },
+			actionTimes = {} :: { number },
+			lastActionAt = nil :: number?,
 			active = false,
 			activeId = nil :: string?,
 		}
@@ -813,6 +863,42 @@ function Server._startFollowup(self: any, player: any, message: string): (string
 	return self:_submit(player, { { role = "user", content = message } })
 end
 
+function Server._sendActionResult(
+	self: any,
+	player: any,
+	id: string,
+	name: string,
+	ok: boolean,
+	message: string?
+)
+	local result: ActionResult = { name = name, ok = ok }
+	if message ~= nil then
+		result.message = message
+	end
+	self:_fireStream(player, { id = id, actionResult = result })
+end
+
+function Server._checkActionRate(self: any, player: any): (boolean, string?)
+	local state = self:_playerState(player)
+	local now = self.clock()
+	local kept: { number } = {}
+	for _, timestamp in ipairs(state.actionTimes) do
+		if now - timestamp < ACTION_WINDOW then
+			table.insert(kept, timestamp)
+		end
+	end
+	state.actionTimes = kept
+	if state.lastActionAt ~= nil and now - state.lastActionAt < ACTION_COOLDOWN then
+		return false, "rate_limited"
+	end
+	if #kept >= ACTION_LIMIT then
+		return false, "rate_limited"
+	end
+	table.insert(state.actionTimes, now)
+	state.lastActionAt = now
+	return true, nil
+end
+
 function Server._onAction(self: any, player: any, payload: any)
 	if type(payload) ~= "table" then
 		self:_log("[OpenUI] ignored invalid Action payload")
@@ -844,14 +930,48 @@ function Server._onAction(self: any, player: any, payload: any)
 		return
 	end
 
+	local rawParams = event.params
 	local handler = self._actions[actionType]
+	local validator = self._actionValidator
+
+	if validator ~= nil then
+		local id = if type(payload.id) == "string" then payload.id else ""
+		local valid, cleanOrCode = validator:validate(actionType, rawParams)
+		if not valid then
+			self:_log("[OpenUI] rejected action", actionType, tostring(cleanOrCode))
+			self:_sendActionResult(player, id, actionType, false, actionErrorMessage(cleanOrCode))
+			return
+		end
+		local allowed, rateCode = self:_checkActionRate(player)
+		if not allowed then
+			self:_log("[OpenUI] rejected action", actionType, tostring(rateCode))
+			self:_sendActionResult(player, id, actionType, false, actionErrorMessage(rateCode))
+			return
+		end
+		if handler == nil then
+			self:_log("[OpenUI] ignored unknown action:", tostring(actionType))
+			self:_sendActionResult(player, id, actionType, false, actionErrorMessage("unknown_action"))
+			return
+		end
+		local cleanParams = cleanOrCode :: { [string]: any }
+		local ok, result = pcall(handler, player, cleanParams)
+		if not ok then
+			self:_log("[OpenUI] action handler failed", actionType, result)
+			self:_sendActionResult(player, id, actionType, false, "Something went wrong")
+			return
+		end
+		local normalized = normalizeActionResult(result)
+		self:_sendActionResult(player, id, actionType, normalized.ok, normalized.message)
+		return
+	end
+
 	if handler == nil then
 		self:_log("[OpenUI] ignored unknown action:", tostring(actionType))
 		return
 	end
 	local params: { [string]: any } = {}
-	if type(event.params) == "table" then
-		params = event.params
+	if type(rawParams) == "table" then
+		params = rawParams
 	end
 	local ok, err = pcall(handler, player, params)
 	if not ok then
