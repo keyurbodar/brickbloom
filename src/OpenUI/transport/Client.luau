@@ -24,6 +24,7 @@ export type ActionResult = {
 }
 export type StreamPayload = {
 	id: string,
+	seq: number?,
 	text: string?,
 	done: boolean?,
 	error: string?,
@@ -95,6 +96,7 @@ function Client.new(options: Options): any
 	self.sessions = {} :: { [string]: any }
 	self._finishedSessions = {} :: { [string]: any }
 	self._finishedOrder = {} :: { string }
+	self._lastSeq = {} :: { [string]: number }
 
 	if options.remotes ~= nil then
 		self.remotes = options.remotes
@@ -130,6 +132,19 @@ function Client._onStream(self: any, payload: any)
 		return
 	end
 
+	-- A finished answer takes no more text, and a payload whose seq was already applied is a
+	-- duplicate. Payloads without seq (older servers) are applied as they arrive.
+	if self._finishedSessions[id] ~= nil then
+		return
+	end
+	local seq = payload.seq
+	if type(seq) == "number" then
+		local last = self._lastSeq[id]
+		if last ~= nil and seq <= last then
+			return
+		end
+	end
+
 	local session = self.sessions[id]
 	if session == nil then
 		session = self.onAnswer(id)
@@ -137,6 +152,9 @@ function Client._onStream(self: any, payload: any)
 			return
 		end
 		self.sessions[id] = session
+	end
+	if type(seq) == "number" then
+		self._lastSeq[id] = seq
 	end
 
 	if type(payload.text) == "string" and payload.text ~= "" then
@@ -152,6 +170,7 @@ function Client._onStream(self: any, payload: any)
 	if payload.done == true or errored then
 		session:finish()
 		self.sessions[id] = nil
+		self._lastSeq[id] = nil
 		-- Keep a few finished answers so late action results still reach them.
 		self._finishedSessions[id] = session
 		table.insert(self._finishedOrder, id)

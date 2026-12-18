@@ -139,6 +139,7 @@ export type ActionResult = {
 }
 export type StreamPayload = {
 	id: string,
+	seq: number?, -- 1, 2, 3… per answer, so clients can drop a payload they already applied
 	text: string?,
 	done: boolean?,
 	error: string?,
@@ -764,6 +765,7 @@ function Server._startDelivery(self: any, player: any, state: any, id: string)
 		sentLen = 0,
 		-- Filtered text already fired to the client, and the filter's streaming state.
 		sentText = "",
+		fireSeq = 0,
 		streamer = Filter.stream(self.textFilter(player)),
 		filtering = false,
 		flushScheduled = false,
@@ -853,8 +855,10 @@ function Server._flushDelta(self: any, job: any)
 	if text == "" then
 		return
 	end
+	job.fireSeq += 1
 	self:_fireStream(job.player, {
 		id = job.id,
+		seq = job.fireSeq,
 		text = text,
 		done = false,
 	})
@@ -912,8 +916,10 @@ function Server._completeJob(self: any, job: any, err: string?)
 	state.activeId = nil
 	self:_closeStream(job)
 
+	job.fireSeq += 1
 	local payload: StreamPayload = {
 		id = job.id,
+		seq = job.fireSeq,
 		text = textPayload,
 		done = true,
 	}

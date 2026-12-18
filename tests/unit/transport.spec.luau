@@ -307,9 +307,14 @@ return function(it)
 		-- The last statement has no trailing newline, so it is released with done.
 		T.eq(streamPayloads[#streamPayloads], {
 			id = "ans-sse",
+			seq = #streamPayloads,
 			text = "a = Stack([])",
 			done = true,
 		})
+		-- Payloads are numbered 1, 2, 3… so clients can drop duplicates.
+		for index, payload in streamPayloads do
+			T.eq(payload.seq, index)
+		end
 		T.eq(streamPayloads[1].done, false)
 		T.eq(streamPayloads[1].id, "ans-sse")
 
