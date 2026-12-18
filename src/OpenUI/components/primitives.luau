@@ -77,6 +77,9 @@ type ButtonProps = {
 	size: string?,
 	disabled: boolean?,
 	onPress: (() -> ())?,
+	-- The label this button passes to ctx.trigger. While its game action is in flight the
+	-- button holds still; then it shows a short verdict ("Done" / "Failed") in place.
+	actionKey: string?,
 	width: UDim2 | number?,
 	radius: number?,
 	zIndex: number?,
@@ -571,6 +574,13 @@ local function attachPress(inst: any, theme: Theme.Theme)
 	end)
 end
 
+local function truncateAtEnd(): any
+	local ok, value = pcall(function()
+		return (Enum :: any).TextTruncate.AtEnd
+	end)
+	return if ok then value else nil
+end
+
 function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 	local options: any = opts or {}
 	local touch = ctx ~= nil and ctx.platform ~= nil and ctx.platform.touch == true
@@ -586,12 +596,28 @@ function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 		else width :: UDim2
 
 	local variant = options.variant or "primary"
+	local label = if options.label ~= nil then tostring(options.label) else ""
+	local actionKey = options.actionKey
+	local actionState = if actionKey ~= nil
+			and ctx ~= nil
+			and type(ctx.actionState) == "function"
+		then ctx.actionState(actionKey)
+		else nil
+	if actionState ~= nil then
+		if actionState.status == "busy" then
+			disabled = true
+		elseif actionState.status == "ok" then
+			variant, label = "success", "Done"
+		elseif actionState.status == "failed" then
+			variant, label = "danger", "Failed"
+		end
+	end
 	local fill: Color3
 	local textColor: Color3
 	local strokeColor: Color3
 	local transparency = 0
-	if variant == "danger" then
-		local tone = theme.tone.danger
+	if variant == "danger" or variant == "success" then
+		local tone = theme.tone[variant]
 		fill, textColor, strokeColor = tone.fill, tone.text, tone.stroke
 	elseif variant == "secondary" then
 		fill = theme.color.surfaceAlt
@@ -607,7 +633,6 @@ function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 		fill, textColor, strokeColor = tone.fill, tone.text, tone.stroke
 	end
 
-	local label = if options.label ~= nil then tostring(options.label) else ""
 	local text = if options.icon ~= nil and options.icon ~= ""
 		then if label ~= "" then tostring(options.icon) .. "  " .. label else tostring(options.icon)
 		else label
@@ -629,6 +654,7 @@ function P.button(theme: Theme.Theme, ctx: any, opts: ButtonProps?): any
 		TextStrokeTransparency = 0.6,
 		TextStrokeColor3 = strokeColor,
 		TextWrapped = false,
+		TextTruncate = truncateAtEnd(),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		AutoButtonColor = false,

@@ -112,6 +112,7 @@ local function component(props: any, ctx: any): any
 		table.insert(
 			children,
 			P.button(theme, ctx, {
+				actionKey = "Accept quest",
 				name = "AcceptButton",
 				label = "Accept Quest",
 				variant = "primary",

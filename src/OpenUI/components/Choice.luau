@@ -32,6 +32,7 @@ local function component(props: any, ctx: any): any
 	})
 
 	local button = P.button(theme, ctx, {
+		actionKey = label,
 		name = "ChoiceButton",
 		label = label,
 		variant = "secondary",

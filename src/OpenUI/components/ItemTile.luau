@@ -68,14 +68,9 @@ local function buildIconSlot(theme: any, props: any, tone: any, touch: boolean):
 			ZIndex = 4,
 		})
 	else
-		local glyph
-		if image ~= nil and image ~= "" then
-			glyph = initialOf(props.name)
-		elseif icon ~= nil and icon ~= "" then
-			glyph = icon
-		else
-			glyph = initialOf(props.name)
-		end
+		-- An image that failed to resolve falls back to the initial, not the emoji icon.
+		local hasImage = image ~= nil and image ~= ""
+		local glyph = if not hasImage and icon ~= nil and icon ~= "" then icon else initialOf(props.name)
 		local glyphColor = tone.glow or theme.color.text
 		local label: any
 		if utf8.len(glyph) == 1 then
@@ -205,6 +200,7 @@ local function component(props: any, ctx: any): any
 	else
 		local soldOut = stock ~= nil and stock <= 0
 		actionNode = P.button(theme, ctx, {
+			actionKey = "Buy " .. name,
 			name = "BuyButton",
 			label = "Buy",
 			variant = "primary",

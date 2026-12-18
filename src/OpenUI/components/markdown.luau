@@ -478,9 +478,7 @@ end
 local function renderInlinePlain(nodes: { InlineNode }): string
 	local parts: { string } = {}
 	for _, node in nodes do
-		if node.kind == "text" then
-			table.insert(parts, node.text)
-		elseif node.kind == "code" then
+		if node.kind == "text" or node.kind == "code" then
 			table.insert(parts, node.text)
 		elseif
 			node.kind == "bold"

@@ -218,7 +218,8 @@ local function component(props: any, ctx: any): any
 			then { kind = "block", height = 56 }
 			else { kind = "line", height = 14, width = UDim.new(0.6, 0) }
 		local placeholder = Skeleton.vnode(theme, hint :: any)
-		placeholder.props.Key = "pending" .. tostring(index)
+		placeholder.key = "pending" .. tostring(index)
+		placeholder.props.Key = placeholder.key
 		placeholder.props.LayoutOrder = 10000 + index
 		table.insert(renderedChildren, placeholder)
 	end
@@ -249,6 +250,56 @@ local function component(props: any, ctx: any): any
 		contentStack,
 	})
 	table.insert(bodyNodes, scroll)
+
+	-- The server's full answer to the last game action, pinned under the content so it is
+	-- visible even when the panel is scrolled. Same shape as a compact Callout.
+	local note = if type(ctx.actionNote) == "function" then ctx.actionNote() else nil
+	if note ~= nil then
+		local ok = note.status == "ok"
+		local noteTone = if ok then theme.tone.success else theme.tone.danger
+		local row = P.stack(theme, {
+			name = "ActionNoteRow",
+			direction = "horizontal",
+			gap = theme.space.sm,
+			align = "center",
+		}, {
+			P.icon(theme, {
+				name = "ActionNoteIcon",
+				icon = if ok then "check" else "warning",
+				size = "md",
+				color = noteTone.glow or noteTone.fill,
+			}),
+			(function()
+				local text = P.text(theme, {
+					name = "ActionNoteText",
+					text = note.message,
+					role = "body",
+					size = "sm",
+					color = theme.color.text,
+					wrap = true,
+					layoutSize = UDim2.new(0, 0, 0, 0),
+				})
+				text.children = { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) }
+				return text
+			end)(),
+		})
+		local notePanel = P.panel(theme, {
+			name = "ActionNote",
+			fill = noteTone.fill,
+			stroke = noteTone.stroke,
+			strokeThickness = theme.stroke.thin,
+			radius = theme.radius.sm,
+			padding = theme.space.sm,
+			transparency = 0.82,
+			shadow = false,
+			automaticSize = Enum.AutomaticSize.Y,
+		}, row)
+		-- Keyed by token so a new verdict replaces the old note with a fresh entrance.
+		notePanel.key = "actionNote" .. tostring(note.token)
+		notePanel.props.Key = notePanel.key
+		notePanel.props.Enter = P.enter(theme).Enter
+		table.insert(bodyNodes, notePanel)
+	end
 
 	local body = P.stack(theme, {
 		name = "PanelLayout",

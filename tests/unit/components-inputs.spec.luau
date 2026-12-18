@@ -459,6 +459,13 @@ return function(it)
 		T.eq(streamingCtx.setCount(), 0)
 	end)
 
+	it("Slider fill reflects the value inside a range that does not start at 0", function()
+		local node = Slider.component({ name = "level", min = 10, max = 20, step = 1, value = 15 }, makeCtx())
+		local fill = findHost(node, "Frame", "Fill")
+		T.ok(fill ~= nil)
+		T.eq(fill.props.Size.X.Scale, 0.5)
+	end)
+
 	it("Slider drags, jumps on click, snaps to step and clamps to bounds", function()
 		local ctx = makeCtx()
 		local node = Slider.component({

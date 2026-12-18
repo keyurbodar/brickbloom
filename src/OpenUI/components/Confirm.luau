@@ -75,6 +75,7 @@ local function component(props: any, ctx: any): any
 	local gap = theme.space.md
 
 	local confirmButton = P.button(theme, ctx, {
+		actionKey = "Confirm",
 		name = "ConfirmButton",
 		label = "Confirm",
 		variant = variant,
@@ -84,6 +85,7 @@ local function component(props: any, ctx: any): any
 		end,
 	})
 	local cancelButton = P.button(theme, ctx, {
+		actionKey = "Cancel",
 		name = "CancelButton",
 		label = "Cancel",
 		variant = "ghost",

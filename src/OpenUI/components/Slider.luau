@@ -80,7 +80,7 @@ local function component(props: any, ctx: any): any
 	local initialValue: number = if Js.isNullish(rawValue) then min else (tonumber(rawValue) or min)
 	local currentValue = snap(initialValue)
 	local span = max - min
-	local fraction = if span > 0 then clamp((currentValue - min) / span, 0, 1) else 0
+	local fraction = if span > 0 then math.clamp((currentValue - min) / span, 0, 1) else 0
 
 	local trackRef: any = nil
 	local knobStrokeRef: any = nil

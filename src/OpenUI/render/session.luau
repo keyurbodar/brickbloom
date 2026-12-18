@@ -31,10 +31,43 @@ export type Options = {
 	platform: { [string]: any }?,
 	assets: any?,
 	host: Reconciler.Host?,
+	-- Optional Sound player (render/sound.luau): press, success and failure cues for actions.
+	sound: any?,
 }
+
+export type ActionState = {
+	name: string,
+	status: "busy" | "ok" | "failed",
+	message: string?,
+	token: number,
+}
+
+-- How long a pressed button waits for the server before it quietly resets, and how long
+-- it shows the outcome. Failures stay a little longer so the reason can be read.
+local ACTION_TIMEOUT = 6
+local ACTION_OK_HOLD = 1.6
+local ACTION_FAILED_HOLD = 2.6
+
+local BUILTIN_ACTIONS = { continue_conversation = true, open_url = true }
 
 local Session = {}
 Session.__index = Session
+
+local function resolveClock(host: any): () -> number
+	local value = if type(host) == "table" then host.clock else nil
+	if type(value) == "function" then
+		return value
+	end
+	return os.clock
+end
+
+local function resolveTask(host: any): any
+	local value = if type(host) == "table" then host.task else nil
+	if type(value) == "table" then
+		return value
+	end
+	return Task
+end
 
 local function defaultHost(): Reconciler.Host
 	local host: any = {
@@ -68,9 +101,13 @@ function Session.new(options: Options)
 	self.mounted = nil :: Reconciler.Mounted?
 	self.host = options.host or defaultHost()
 	self.platform = options.platform or {}
+	-- Game actions in flight, by the label of the button that fired them.
+	self.actionStates = {} :: { [string]: ActionState }
 
+	local hostTask = if type(self.host) == "table" then (self.host :: any).task else nil
 	self.runtime = Runtime.createRendererRuntime({
 		library = options.library,
+		task = if type(hostTask) == "table" then hostTask else nil,
 		initialState = function()
 			return options.initialState
 		end,
@@ -78,7 +115,7 @@ function Session.new(options: Options)
 			return options.toolProvider
 		end,
 		callbacks = function()
-			return options.callbacks or {}
+			return self:_callbacks()
 		end,
 	})
 
@@ -130,7 +167,7 @@ function Session.invalidate(self: any)
 		end
 	end
 	if self.streaming and (self.lastRenderCost or 0) > RENDER_BUDGET then
-		Task.delay(SLOW_RENDER_DELAY, run)
+		resolveTask(self.host).delay(SLOW_RENDER_DELAY, run)
 	else
 		self.host.defer(run)
 	end
@@ -140,7 +177,8 @@ function Session.render(self: any)
 	if self.destroyed then
 		return
 	end
-	local started = os.clock()
+	local clock = resolveClock(self.host)
+	local started = clock()
 	local out = self.runtime.render(self.text, self.streaming)
 	self.view = out.view
 	self.tree = out.tree
@@ -153,7 +191,80 @@ function Session.render(self: any)
 	local v = if root ~= nil and not Js.isNull(root) then V.element(root) else nil
 	self.mounted = self.reconciler:reconcile(self.mounted, v, self.options.parent, {})
 	self.runtime.commit()
-	self.lastRenderCost = os.clock() - started
+	self.lastRenderCost = clock() - started
+end
+
+function Session._playSound(self: any, kind: string)
+	local sound = self.options.sound
+	if sound ~= nil and type(sound.play) == "function" then
+		pcall(sound.play, sound, kind)
+	end
+end
+
+-- Callbacks seen by the runtime: game actions (anything but the built-in follow-up and
+-- link actions) mark the pressed button busy until the server answers.
+function Session._callbacks(self: any): Callbacks
+	local base: Callbacks = self.options.callbacks or {}
+	local onAction = base.onAction
+	return {
+		onStateUpdate = base.onStateUpdate,
+		onError = base.onError,
+		onAction = function(event: any)
+			local label = self._pressedLabel
+			local kind = if type(event) == "table" then event.type else nil
+			if label ~= nil and type(kind) == "string" and not BUILTIN_ACTIONS[kind] then
+				self:_setActionState(label, { name = kind, status = "busy" }, ACTION_TIMEOUT)
+			end
+			if onAction ~= nil then
+				onAction(event)
+			end
+		end,
+	}
+end
+
+function Session._setActionState(self: any, label: string, state: any?, hold: number?)
+	self._actionToken = (self._actionToken or 0) + 1
+	local token = self._actionToken
+	if state ~= nil then
+		state.token = token
+	end
+	self.actionStates[label] = state
+	if state ~= nil and hold ~= nil then
+		resolveTask(self.host).delay(hold, function()
+			local current = self.actionStates[label]
+			if not self.destroyed and current ~= nil and current.token == token then
+				self.actionStates[label] = nil
+				self:invalidate()
+			end
+		end)
+	end
+	self:invalidate()
+end
+
+-- The server's verdict for a game action ({ name, ok, message? }, see transport/Server.luau).
+-- It lands on the newest busy button that fired an action with that name.
+function Session.actionResult(self: any, result: any)
+	if self.destroyed or type(result) ~= "table" then
+		return
+	end
+	local label: string? = nil
+	local newest = -1
+	for candidate, state in self.actionStates do
+		if state.status == "busy" and state.name == result.name and state.token > newest then
+			label, newest = candidate, state.token
+		end
+	end
+	local ok = result.ok == true
+	self:_playSound(if ok then "success" else "failure")
+	if label == nil then
+		return
+	end
+	local message = if type(result.message) == "string" and result.message ~= "" then result.message else nil
+	self:_setActionState(
+		label,
+		{ name = result.name, status = if ok then "ok" else "failed", message = message },
+		if ok then ACTION_OK_HOLD else ACTION_FAILED_HOLD
+	)
 end
 
 function Session.destroy(self: any)
@@ -260,7 +371,40 @@ function Session._renderElement(
 
 	-- Fire an action, as a click would. `label` is what the user "said" (the button text).
 	function ctx.trigger(label: string, action: any?)
-		Task.spawn(view.triggerAction, label, formName, action)
+		local current = session.actionStates[label]
+		if current ~= nil and current.status == "busy" then
+			return
+		end
+		session:_playSound("press")
+		resolveTask(session.host).spawn(function()
+			session._pressedLabel = label
+			local ok, err = pcall(view.triggerAction, label, formName, action)
+			session._pressedLabel = nil
+			if not ok then
+				error(err, 0)
+			end
+		end)
+	end
+
+	-- The in-flight game action for a button label: nil, or { status = "busy" | "ok" | "failed", message? }.
+	function ctx.actionState(label: string): ActionState?
+		return session.actionStates[label]
+	end
+
+	-- The newest finished game action that came back with a message, for the root to show
+	-- in full (buttons only have room for "Done" / "Failed").
+	function ctx.actionNote(): ActionState?
+		local newest: ActionState? = nil
+		for _, state in session.actionStates do
+			if
+				state.status ~= "busy"
+				and state.message ~= nil
+				and (newest == nil or state.token > newest.token)
+			then
+				newest = state
+			end
+		end
+		return newest
 	end
 
 	local ok, result = pcall(def.component, el.props, ctx)

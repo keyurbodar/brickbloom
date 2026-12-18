@@ -67,6 +67,7 @@ local function component(props: any, ctx: any): any
 		label = label,
 		variant = variant,
 		disabled = disabled,
+		actionKey = label,
 		onPress = function()
 			if disabled then
 				return
