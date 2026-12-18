@@ -110,6 +110,8 @@ function parseArgs(argv) {
 			args.help = true;
 		} else if (flag === "--only") {
 			args.only = value();
+		} else if (flag === "--skip") {
+			args.skip = value();
 		} else if (flag === "--theme") {
 			args.theme = value();
 		} else if (flag === "--device") {
@@ -179,7 +181,9 @@ function listExamples() {
 
 function buildJobs(args) {
 	const examples = listExamples().filter(
-		(example) => args.only === null || example.name.includes(args.only),
+		(example) =>
+			(args.only === null || example.name.includes(args.only)) &&
+			(!args.skip || !example.name.includes(args.skip)),
 	);
 	const themes = args.theme ? [args.theme] : ALL_THEMES;
 	const devices = args.device ? [args.device] : Object.keys(DEVICES);
