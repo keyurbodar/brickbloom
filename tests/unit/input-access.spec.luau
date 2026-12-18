@@ -117,9 +117,10 @@ local function makeCtx(overrides: any?): any
 			stateStore[name] = if initial == nil then Js.null else initial
 		end
 		local value = stateStore[name]
-		return (if value == Js.null then nil else value), function(nextValue: any)
-			stateStore[name] = if nextValue == nil then Js.null else nextValue
-		end
+		return (if value == Js.null then nil else value),
+			function(nextValue: any)
+				stateStore[name] = if nextValue == nil then Js.null else nextValue
+			end
 	end
 
 	function ctx.render(child: any, childScope: any?): any
@@ -205,8 +206,7 @@ local function isPressableHost(item: any): boolean
 end
 
 local function hasVNodeFocusFeedback(props: any): boolean
-	return props["@SelectionGained"] ~= nil
-			and props["@SelectionLost"] ~= nil
+	return props["@SelectionGained"] ~= nil and props["@SelectionLost"] ~= nil
 		or props.SelectionImageObject ~= nil
 end
 

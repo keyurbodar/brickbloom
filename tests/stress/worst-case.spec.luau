@@ -81,7 +81,8 @@ local VIEWPORTS = {
 local FRAME_WIDTH = 420
 local FRAME_HEIGHT = 640
 
-local LOREM = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua "
+local LOREM =
+	"lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua "
 
 local function repeatTo(text: string, length: number): string
 	local out = ""
@@ -122,7 +123,10 @@ local TEXT_VARIANTS = {
 	},
 	{
 		name = "arabic",
-		value = repeatN("مرحبا بالعالم هذا نص عربي طويل جدا للاختبار ", 4),
+		value = repeatN(
+			"مرحبا بالعالم هذا نص عربي طويل جدا للاختبار ",
+			4
+		),
 	},
 	{
 		name = "japanese",
@@ -399,7 +403,13 @@ function buildArray(compName: string, propName: string, schema: any, count: numb
 	return items
 end
 
-function buildArrayItem(compName: string, propName: string, itemsSchema: any, index: number, mode: string): any
+function buildArrayItem(
+	compName: string,
+	propName: string,
+	itemsSchema: any,
+	index: number,
+	mode: string
+): any
 	local ref = refName(itemsSchema)
 	if ref ~= nil then
 		if ref == "Tab" then
@@ -585,9 +595,18 @@ function mutateNested(node: any, schema: any, kind: string, value: any)
 				else
 					mutatePlainObject(child, nil, kind, value)
 				end
-			elseif kind == "string" and (itemsSchema == nil or isFreeString(itemsSchema)) and type(child) == "string" then
+			elseif
+				kind == "string"
+				and (itemsSchema == nil or isFreeString(itemsSchema))
+				and type(child) == "string"
+			then
 				node[index] = value
-			elseif kind == "number" and itemsSchema ~= nil and isNumberSchema(itemsSchema) and type(child) == "number" then
+			elseif
+				kind == "number"
+				and itemsSchema ~= nil
+				and isNumberSchema(itemsSchema)
+				and type(child) == "number"
+			then
 				node[index] = value
 			end
 		end
@@ -744,12 +763,7 @@ local function addFinding(
 	})
 end
 
-local function callComponent(
-	typeName: string,
-	props: any,
-	scope: any,
-	env: any
-): (any, string?)
+local function callComponent(typeName: string, props: any, scope: any, env: any): (any, string?)
 	local module = MODULES[typeName]
 	if module == nil or type(module.component) ~= "function" then
 		return nil, "missing component module for " .. tostring(typeName)
@@ -779,9 +793,10 @@ local function callComponent(
 			stateStore[name] = if initial == nil then Js.null else initial
 		end
 		local stored = stateStore[name]
-		return (if stored == Js.null then nil else stored), function(nextValue: any)
-			stateStore[name] = if nextValue == nil then Js.null else nextValue
-		end
+		return (if stored == Js.null then nil else stored),
+			function(nextValue: any)
+				stateStore[name] = if nextValue == nil then Js.null else nextValue
+			end
 	end
 	function ctx.field(name: string, binding: any): any
 		local entry = fieldStore[name]
@@ -845,8 +860,16 @@ local function pathOf(inst: any, stop: any): string
 		local okClass, class = pcall(function()
 			return current.ClassName
 		end)
-		local displayName = if okName and name ~= nil and tostring(name) ~= "" then tostring(name) else tostring(class)
-		table.insert(parts, 1, tostring(displayName) .. " [" .. tostring(if okClass then class else "?") .. "]")
+		local displayName = if okName
+				and name ~= nil
+				and tostring(name) ~= ""
+			then tostring(name)
+			else tostring(class)
+		table.insert(
+			parts,
+			1,
+			tostring(displayName) .. " [" .. tostring(if okClass then class else "?") .. "]"
+		)
 		local okParent, parent = pcall(function()
 			return current.Parent
 		end)
@@ -934,7 +957,10 @@ function mountVNode(vnode: any, parent: any, env: any)
 				env.caseName,
 				env.viewportLabel,
 				"lua_error",
-				"Lua error handled by error placeholder setting " .. tostring(className) .. ".Name: " .. tostring(err),
+				"Lua error handled by error placeholder setting "
+					.. tostring(className)
+					.. ".Name: "
+					.. tostring(err),
 				className
 			)
 		end
@@ -957,7 +983,12 @@ function mountVNode(vnode: any, parent: any, env: any)
 						.. tostring(key)
 						.. ": "
 						.. tostring(err),
-					pathOf(parent, env.container) .. "/" .. tostring(props.Name or className) .. " [" .. tostring(className) .. "]"
+					pathOf(parent, env.container)
+						.. "/"
+						.. tostring(props.Name or className)
+						.. " ["
+						.. tostring(className)
+						.. "]"
 				)
 			end
 		end
@@ -1045,7 +1076,14 @@ local function checkTree(container: any, env: any)
 			if w ~= nil and h ~= nil then
 				local bad = false
 				local reasons = {}
-				if w ~= w or h ~= h or w == math.huge or w == -math.huge or h == math.huge or h == -math.huge then
+				if
+					w ~= w
+					or h ~= h
+					or w == math.huge
+					or w == -math.huge
+					or h == math.huge
+					or h == -math.huge
+				then
 					bad = true
 					table.insert(reasons, "non-finite")
 				end
@@ -1086,7 +1124,9 @@ local function checkTree(container: any, env: any)
 						end)
 						truncateName = if okN and n ~= nil then tostring(n) else tostring(truncate)
 					end
-					local isNone = truncateName == "" or truncateName == "None" or truncateName == "Enum.TextTruncate.None"
+					local isNone = truncateName == ""
+						or truncateName == "None"
+						or truncateName == "Enum.TextTruncate.None"
 					if okW and wrapped ~= true and isNone then
 						local okF, fits = pcall(function()
 							return inst.TextFits
@@ -1101,7 +1141,12 @@ local function checkTree(container: any, env: any)
 								env.viewportLabel,
 								"text_fits",
 								"TextFits=false with TextWrapped=false and TextTruncate=None"
-									.. if okText and text ~= nil then " (text=" .. string.format("%q", string.sub(tostring(text), 1, 60)) .. ")" else "",
+									.. if okText and text ~= nil
+										then " (text=" .. string.format(
+											"%q",
+											string.sub(tostring(text), 1, 60)
+										) .. ")"
+										else "",
 								path
 							)
 						end
@@ -1111,11 +1156,17 @@ local function checkTree(container: any, env: any)
 					local okClass2, class2 = pcall(function()
 						return inst.ClassName
 					end)
-					if okClass2 and (class2 == "TextLabel" or class2 == "TextButton" or class2 == "TextBox") then
+					if
+						okClass2 and (class2 == "TextLabel" or class2 == "TextButton" or class2 == "TextBox")
+					then
 						local okText, text = pcall(function()
 							return inst.Text
 						end)
-						if okText and type(text) == "string" and string.match(text, "%d[eE][%+%-]?%d") ~= nil then
+						if
+							okText
+							and type(text) == "string"
+							and string.match(text, "%d[eE][%+%-]?%d") ~= nil
+						then
 							addFinding(
 								env.compName,
 								env.caseName,
@@ -1158,7 +1209,11 @@ local function checkTree(container: any, env: any)
 								env.caseName,
 								env.viewportLabel,
 								"overflow",
-								"extends beyond clipping ancestor '" .. clipName .. "' (" .. table.concat(parts, ", ") .. ")",
+								"extends beyond clipping ancestor '"
+									.. clipName
+									.. "' ("
+									.. table.concat(parts, ", ")
+									.. ")",
 								path
 							)
 						end
@@ -1336,7 +1391,10 @@ return function(it)
 						handledLuaErrors += result
 					else
 						local message = tostring(result)
-						table.insert(fatalErrors, string.format("%s/%s/%s: %s", compName, case.name, viewport.label, message))
+						table.insert(
+							fatalErrors,
+							string.format("%s/%s/%s: %s", compName, case.name, viewport.label, message)
+						)
 						addFinding(
 							compName,
 							case.name,
