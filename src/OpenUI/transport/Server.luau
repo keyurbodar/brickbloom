@@ -56,6 +56,10 @@ local MAX_OWNED_ANSWERS = 20
 -- The relay rejects messages over 4000 characters; a follow-up turn drops its form state and
 -- context (keeping the message) rather than exceed this.
 local FOLLOWUP_LIMIT = 3500
+-- Per-message cap matching the relay (413 above it), and the visible text of a follow-up click.
+local MESSAGE_LIMIT = 4000
+local FOLLOWUP_MESSAGE_LIMIT = 500
+local ACTION_NAME_LIMIT = 64
 local GAME_ACTIONS_LIMIT = 3000
 local GAME_CATALOG_LIMIT = 4000
 local GAME_CONTEXT_LIMIT = 2000
@@ -158,6 +162,7 @@ export type Options = {
 	http: any?,
 	runService: any?,
 	replicatedStorage: any?,
+	players: any?, -- Players service (PlayerRemoving); defaults to the engine service
 	pollInterval: number?,
 	backoffInterval: number?,
 	batchInterval: number?,
@@ -454,7 +459,39 @@ function Server.new(options: Options): any
 		self:_onAction(player, payload)
 	end)
 
+	-- Forget a player the moment they leave: stop their answer and drop their history.
+	local players = options.players
+	if players == nil and options.http == nil then
+		players = getService("Players")
+	end
+	if players ~= nil then
+		local ok, connection = pcall(function()
+			return players.PlayerRemoving:Connect(function(player: any)
+				self:_removePlayer(player)
+			end)
+		end)
+		if ok then
+			self._removingConnection = connection
+		end
+	end
+
 	return self
+end
+
+function Server._removePlayer(self: any, player: any)
+	local state = self._players[player]
+	if state == nil then
+		return
+	end
+	self._players[player] = nil
+	local id = state.activeId
+	local job = if id ~= nil then self._jobs[id] else nil
+	if job ~= nil then
+		job.completed = true
+		job.flushScheduled = false
+		self._jobs[id] = nil
+		self:_closeStream(job)
+	end
 end
 
 function Server._log(self: any, ...: any)
@@ -661,14 +698,28 @@ function Server._submit(self: any, player: any, messages: { Message }): (string?
 	if #state.questions >= self.rateLimit then
 		return nil, "question rate limit exceeded"
 	end
+	for _, message in ipairs(messages) do
+		if #message.content > MESSAGE_LIMIT then
+			return nil, "message too long"
+		end
+	end
 	state.active = true
 	table.insert(state.questions, now)
-	self:_appendHistory(state, messages)
-	local id, err = self:_postAnswer(player, state.history)
+	-- History only keeps turns the relay accepted: a rejected question must not poison the
+	-- next request.
+	local outgoing: { Message } = table.clone(state.history)
+	for _, message in ipairs(messages) do
+		table.insert(outgoing, { role = message.role, content = message.content })
+	end
+	while #outgoing > self.maxHistory do
+		table.remove(outgoing, 1)
+	end
+	local id, err = self:_postAnswer(player, outgoing)
 	if id == nil then
 		state.active = false
 		return nil, err
 	end
+	self:_appendHistory(state, messages)
 	state.activeId = id
 	table.insert(state.answerIds, id)
 	while #state.answerIds > MAX_OWNED_ANSWERS do
@@ -737,6 +788,9 @@ function Server._startDelivery(self: any, player: any, state: any, id: string)
 end
 
 function Server._fireStream(self: any, player: any, payload: StreamPayload)
+	if self._players[player] == nil then
+		return -- left the game (or never asked)
+	end
 	local ok, err = pcall(function()
 		self.remotes.Stream:FireClient(player, payload)
 	end)
@@ -845,7 +899,9 @@ function Server._completeJob(self: any, job: any, err: string?)
 		done = true,
 	}
 	if err ~= nil then
-		payload.error = tostring(err)
+		-- Details (provider errors, model names) stay in the server log; players get a code.
+		self:_log("[OpenUI] answer failed:", job.id, tostring(err))
+		payload.error = "answer_failed"
 	end
 	self:_fireStream(player, payload)
 end
@@ -1019,6 +1075,9 @@ function Server._startFollowup(self: any, player: any, message: string, turn: st
 	if message == "" then
 		return nil, "continue_conversation message must not be empty"
 	end
+	if #message > FOLLOWUP_MESSAGE_LIMIT then
+		return nil, "continue_conversation message too long"
+	end
 	return self:_submit(player, { { role = "user", content = turn or message } })
 end
 
@@ -1070,6 +1129,10 @@ function Server._onAction(self: any, player: any, payload: any)
 	end
 
 	local actionType = event.type
+	if #actionType > ACTION_NAME_LIMIT then
+		self:_log("[OpenUI] ignored Action with an oversized type")
+		return
+	end
 	-- Only the player an answer was streamed to may act on it.
 	if not self:_ownsAnswer(player, payload.id) then
 		self:_log("[OpenUI] ignored action for an answer this player does not own:", tostring(actionType))
@@ -1102,16 +1165,17 @@ function Server._onAction(self: any, player: any, payload: any)
 
 	if validator ~= nil then
 		local id = if type(payload.id) == "string" then payload.id else ""
-		local valid, cleanOrCode = validator:validate(actionType, rawParams)
-		if not valid then
-			self:_log("[OpenUI] rejected action", actionType, tostring(cleanOrCode))
-			self:_sendActionResult(player, id, actionType, false, actionErrorMessage(cleanOrCode))
-			return
-		end
+		-- Throttle every attempt, valid or not, before doing any work on it.
 		local allowed, rateCode = self:_checkActionRate(player)
 		if not allowed then
 			self:_log("[OpenUI] rejected action", actionType, tostring(rateCode))
 			self:_sendActionResult(player, id, actionType, false, actionErrorMessage(rateCode))
+			return
+		end
+		local valid, cleanOrCode = validator:validate(actionType, rawParams)
+		if not valid then
+			self:_log("[OpenUI] rejected action", actionType, tostring(cleanOrCode))
+			self:_sendActionResult(player, id, actionType, false, actionErrorMessage(cleanOrCode))
 			return
 		end
 		if handler == nil then
@@ -1146,6 +1210,12 @@ function Server._onAction(self: any, player: any, payload: any)
 end
 
 function Server.destroy(self: any)
+	if self._removingConnection ~= nil then
+		pcall(function()
+			self._removingConnection:Disconnect()
+		end)
+		self._removingConnection = nil
+	end
 	if self._actionConnection ~= nil then
 		pcall(function()
 			self._actionConnection:Disconnect()

@@ -9,16 +9,14 @@
 -- Which literals are filtered:
 --   * Filtered: ordinary string literal values used by component props,
 --     numbers/booleans/state/action arguments, query/mutation argument and
---     default values, @ToAssistant messages, @Set values, custom action args.
+--     default values, @ToAssistant messages, @Set values, custom action args, and
+--     @OpenUrl addresses (a program can read an action's URL back and display it).
 --   * Not filtered:
 --       - the first string argument of Query(...) and Mutation(...) (tool names);
 --       - object keys (`{ "key": ... }`), member-access field names (`a."key"`),
 --         and direct string keys in index brackets (`o["key"]`);
 --       - @Each's loop variable name, @Filter's field/operator, and @Sort's
 --         field/direction, which the runtime needs verbatim;
---       - the URL argument of @OpenUrl(...): an open_url event carries structured
---         host configuration, not player-visible display text, and filtering it
---         would corrupt the URL (e.g. insert "###") and break navigation;
 --       - identifiers, component names, state names ($x), action names (@Name),
 --         numbers, punctuation, comments, prose and code fences, which are not
 --         string literal tokens at all.
@@ -218,8 +216,9 @@ local function computeVerbatimStrings(tokens: { any }): { [number]: boolean }
 	local verbatim: { [number]: boolean } = {}
 
 	-- Tool names and structured call metadata.
+	-- @OpenUrl's address is NOT exempt: it evaluates to a readable action table, so a program
+	-- could copy it into a Text and show unfiltered text. Nothing in the library opens URLs.
 	local builtinMetadata: { [string]: { [number]: boolean } } = {
-		OpenUrl = { [0] = true },
 		Each = { [1] = true }, -- varName
 		Sort = { [1] = true, [2] = true }, -- field, direction
 		Filter = { [1] = true, [2] = true }, -- field, operator

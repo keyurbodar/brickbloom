@@ -1236,6 +1236,73 @@ return function(it)
 		client:destroy()
 	end)
 
+	it("keeps rejected questions out of history and sends players only an error code", function()
+		local serverRemotes, _, sent = newRemotes()
+		local posted: { any } = {}
+		local logs: { string } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				local body = Json.decode(options.Body)
+				table.insert(posted, body)
+				if #posted == 1 then
+					return jsonResponse(500, { error = "upstream" })
+				end
+				return jsonResponse(200, { id = "ans-hist-" .. tostring(#posted) })
+			end
+			return jsonResponse(200, { chunks = {}, done = true, error = "provider said: secret detail" })
+		end)
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function(...: any)
+				local parts = {}
+				for i = 1, select("#", ...) do
+					parts[i] = tostring(select(i, ...))
+				end
+				table.insert(logs, table.concat(parts, " "))
+			end,
+		})
+		local player = { UserId = 31 }
+		local id1 = server:ask(player, "first (relay fails)")
+		T.eq(id1, nil)
+		local tooLong, err = server:ask(player, string.rep("x", 4001))
+		T.eq(tooLong, nil)
+		T.eq(err, "message too long")
+		local id2 = server:ask(player, "second")
+		T.eq(id2, "ans-hist-2")
+		-- The failed question never reached history, so the next POST carries only "second".
+		T.eq(#posted[2].messages, 1)
+		T.eq(posted[2].messages[1].content, "second")
+		waitUntil(function()
+			return doneCount(sent, "ans-hist-2") == 1
+		end, 2, "answer with an error finishes")
+		local done = nil
+		for _, entry in sent do
+			if entry.payload.id == "ans-hist-2" and entry.payload.done then
+				done = entry.payload
+			end
+		end
+		T.eq(done.error, "answer_failed")
+		local logged = false
+		for _, line in logs do
+			if string.find(line, "secret detail", 1, true) then
+				logged = true
+			end
+		end
+		T.ok(logged, "details stay in the server log")
+		server:destroy()
+	end)
+
 	it("posts the game payload with name, actions, catalog, and context", function()
 		local serverRemotes, _, sent = newRemotes()
 		local player = { UserId = 42 }

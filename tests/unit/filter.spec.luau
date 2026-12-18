@@ -55,7 +55,7 @@ return function(it)
 		T.eq(tokenTypes(identOut), tokenTypes(identSrc))
 	end)
 
-	it("leaves tool names, keys, state names, field names and OpenUrl verbatim", function()
+	it("leaves tool names, keys, state names and field names verbatim, and filters OpenUrl", function()
 		local src = table.concat({
 			'$badword = "badword"',
 			'tickets = Query("listTickets", { status: "badword", "badword key": "badword" }, { rows: ["badword"] })',
@@ -73,7 +73,7 @@ return function(it)
 			'$badword = "#######"',
 			'tickets = Query("listTickets", { status: "#######", "badword key": "#######" }, { rows: ["#######"] })',
 			'newTicket = Mutation("createTicket", { title: "#######" })',
-			'go = Button("#######", @OpenUrl("https://example.com/badword"))',
+			'go = Button("#######", @OpenUrl("HTTPS://EXAMPLE.COM/#######"))',
 			'field = o."badword"',
 			'lookup = o["badword"]',
 			'filtered = @Filter(rows, "badword", "contains", "#######")',
@@ -83,6 +83,13 @@ return function(it)
 		}, "\n")
 		T.eq(out, expected)
 		T.eq(tokenTypes(out), tokenTypes(src))
+	end)
+
+	it("an OpenUrl address cannot smuggle unfiltered text into a Text", function()
+		-- The action table is readable, so an exempt URL could be shown with a.steps[0].url.
+		local src = 'a = @OpenUrl("badword")\nroot = Panel("P", [Text(a.steps[0].url)])\n'
+		local out = Filter.program(src, fakeFilter)
+		T.eq(string.find(out, "badword", 1, true), nil)
 	end)
 
 	it("round-trips quotes, backslashes, newlines and emoji through valid literals", function()
