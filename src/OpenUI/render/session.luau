@@ -9,6 +9,7 @@
 -- Components receive (props, ctx); see `docs/COMPONENTS.md` for the ctx contract.
 
 local Js = require("../lang/js")
+local Task = require("../lang/task")
 local Runtime = require("../lang/runtime/renderer/runtime")
 local StateField = require("../lang/runtime/state-field")
 local Reconciler = require("./reconciler")
@@ -36,13 +37,25 @@ local Session = {}
 Session.__index = Session
 
 local function defaultHost(): Reconciler.Host
-	return {
+	local host: any = {
 		Instance = Instance,
-		TweenService = game:GetService("TweenService"),
 		defer = function(fn)
-			task.defer(fn)
+			Task.defer(fn)
 		end,
 	}
+	setmetatable(host, {
+		__index = function(self: any, key: string): any
+			if key == "TweenService" then
+				local gameGlobal = (getfenv() :: any).game
+				local service = if gameGlobal ~= nil then gameGlobal:GetService("TweenService") else nil
+				rawset(self, key, service)
+				return service
+			end
+			return nil
+		end,
+	})
+	local result: any = host
+	return result
 end
 
 function Session.new(options: Options)
@@ -114,6 +127,9 @@ function Session.invalidate(self: any)
 end
 
 function Session.render(self: any)
+	if self.destroyed then
+		return
+	end
 	local out = self.runtime.render(self.text, self.streaming)
 	self.view = out.view
 	self.tree = out.tree
@@ -224,12 +240,14 @@ function Session._renderElement(
 
 	-- Fire an action, as a click would. `label` is what the user "said" (the button text).
 	function ctx.trigger(label: string, action: any?)
-		task.spawn(view.triggerAction, label, formName, action)
+		Task.spawn(view.triggerAction, label, formName, action)
 	end
 
 	local ok, result = pcall(def.component, el.props, ctx)
 	if not ok then
-		self.runtime.setRenderError(state, { message = Js.errorMessage(result) })
+		-- The reporter reads { component, error }. Players see nothing in this slot; siblings
+		-- still render and the error goes to onError for the developer.
+		self.runtime.setRenderError(state, { component = el.typeName, error = Js.errorMessage(result) })
 		return nil
 	end
 	self.runtime.setRenderError(state, nil)
