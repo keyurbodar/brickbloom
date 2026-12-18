@@ -4,5 +4,22 @@ version = "0.1.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 license = "MIT"
-description = "Stream OpenUI Lang into native Roblox UI"
-exclude = ["tests", "tools", "relay", "openui", "reference", "examples"]
+description = "Brickbloom: stream OpenUI Lang into native Roblox UI"
+repository = "https://github.com/keyurbodar/brickbloom"
+exclude = [
+	"tests",
+	"tools",
+	"relay",
+	"openui",
+	"reference",
+	"examples",
+	"library",
+	"build",
+	"docs",
+	"assets",
+	"demo.project.json",
+	"test.project.json",
+	"rokit.toml",
+	"selene.toml",
+	"stylua.toml",
+]
