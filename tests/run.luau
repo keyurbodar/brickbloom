@@ -45,12 +45,32 @@ for _, file in files do
 		continue
 	end
 	local modPath = "./" .. string.sub(file, 7, -6) -- relative to tests/
+	-- Globals a spec installs (mock game, task, datatypes) are removed or restored after it,
+	-- so one spec can't change how later ones run.
+	local env = getfenv(0)
+	local savedGlobals: { [string]: any } = {}
+	for key, value in env :: any do
+		savedGlobals[key] = value
+	end
+	local function restoreGlobals()
+		for key in env :: any do
+			if savedGlobals[key] == nil then
+				rawset(env, key, nil)
+			end
+		end
+		for key, value in savedGlobals do
+			if rawget(env, key) ~= value then
+				rawset(env, key, value)
+			end
+		end
+	end
 	local ok, spec = pcall(require, modPath)
 	if not ok then
 		failed += 1
 		local message = tostring(spec)
 		table.insert(failures, file .. ": failed to load\n  " .. message)
 		table.insert(results, { file = file, name = "(load)", ok = false, error = message })
+		restoreGlobals()
 		continue
 	end
 	spec(function(name: string, fn: () -> ())
@@ -65,6 +85,7 @@ for _, file in files do
 			table.insert(results, { file = file, name = name, ok = false, error = message })
 		end
 	end)
+	restoreGlobals()
 end
 for _, f in failures do
 	print("FAIL " .. f)
