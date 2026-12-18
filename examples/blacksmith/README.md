@@ -43,12 +43,11 @@ active quest, equipped item).
 2. In Roblox Studio, open a new Baseplate place (or any empty place), open the Rojo plugin, and
    connect to `localhost:34872` to sync the demo project.
 
-3. Configure the two secrets `brickbloom_relay_url` and `brickbloom_relay_secret`. The server reads
-   them from `HttpService:GetSecret(...)`. For live/published places, store them as experience
-   secrets named exactly `brickbloom_relay_url` and `brickbloom_relay_secret`.
+3. Configure the relay. Set the `ServerStorage` attribute `brickbloom_relay_url` to your relay
+   origin. Store the shared secret as an experience secret named exactly `brickbloom_relay_secret`;
+   the server reads it with `HttpService:GetSecret(...)`.
 
-   For local Studio testing, `Main.server.luau` falls back to `ServerStorage` attributes with the
-   same names. In Studio's Explorer, select `ServerStorage` → **Properties** → **Attributes**, add:
+   For local Studio testing, the secret can also be a `ServerStorage` attribute with the same name. In Studio's Explorer, select `ServerStorage` → **Properties** → **Attributes**, add:
 
    | Attribute | Type | Example value |
    | --- | --- | --- |

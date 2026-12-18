@@ -264,13 +264,10 @@ local SignPublishRemote = makeRemote("SignPublish")
 
 -- ── Transport config ─────────────────────────────────────────────────────────
 
-local function readSecretOrAttribute(name: string): string?
-	local ok, value = pcall(function()
-		return HttpService:GetSecret(name)
-	end)
-	if ok and type(value) == "string" and value ~= "" then
-		return value
-	end
+-- The relay URL is plain config (a ServerStorage attribute). The shared secret
+-- comes from HttpService:GetSecret, which returns a Secret that Server passes
+-- through untouched; a string attribute is the Studio fallback.
+local function readAttribute(name: string): string?
 	local attr = ServerStorage:GetAttribute(name)
 	if type(attr) == "string" and attr ~= "" then
 		return attr
@@ -278,13 +275,23 @@ local function readSecretOrAttribute(name: string): string?
 	return nil
 end
 
-local relayUrl = readSecretOrAttribute("brickbloom_relay_url")
-local relaySecret = readSecretOrAttribute("brickbloom_relay_secret")
+local function readSecret(name: string): any
+	local ok, value = pcall(function()
+		return HttpService:GetSecret(name)
+	end)
+	if ok and value ~= nil and (typeof(value) == "Secret" or (type(value) == "string" and value ~= "")) then
+		return value
+	end
+	return readAttribute(name)
+end
+
+local relayUrl = readAttribute("brickbloom_relay_url")
+local relaySecret = readSecret("brickbloom_relay_secret")
 
 if relayUrl == nil or relaySecret == nil then
 	warn(
-		"[Blacksmith] Missing relay config. Set HttpService secrets brickbloom_relay_url and "
-			.. "brickbloom_relay_secret, or ServerStorage attributes with the same names."
+		"[Blacksmith] Missing relay config. Set the ServerStorage attribute brickbloom_relay_url and "
+			.. "the HttpService secret brickbloom_relay_secret (or a ServerStorage attribute with that name)."
 	)
 end
 
