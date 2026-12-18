@@ -1,0 +1,6 @@
+{
+  "name": "Brickbloom Blacksmith",
+  "actions": "Buy(itemId: string, quantity?: number) — Buy an item from a shop or merchant; pass the item id from the conversation context and optional quantity, default 1.\nEquip(itemId: string) — Equip an item the player owns; pass the item id from the conversation context.\nAcceptQuest(questId: string) — Accept a quest offer; pass the quest id from the conversation context.\nCraft(recipeId: string) — Craft an item using a recipe; pass the recipe id from the conversation context.\nTeleport(placeId: string) — Teleport the player to a place or event; pass the place id from the conversation context.\nTrade(offerId: string) — Accept a trade offer; pass the offer id from the conversation context.",
+  "catalog": "iron_sword | Iron Sword | 50 coins | common\nsteel_sword | Steel Sword | 120 coins | rare\nemberblade | Emberblade | 200 coins | legendary\noak_shield | Oak Shield | 45 coins | common\niron_bulwark | Iron Bulwark | 95 coins | rare\naegis_of_dawn | Aegis of Dawn | 180 coins | legendary",
+  "context": "Level 4 apprentice, 245 coins, quest 'ember_forge' active, equipped iron_sword"
+}
