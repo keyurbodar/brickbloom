@@ -166,7 +166,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local openUIFolder = ReplicatedStorage:WaitForChild("OpenUI")
 local OpenUI = require(openUIFolder)
-local Components = require(openUIFolder:WaitForChild("components"))
+local Components = OpenUI.Components
 local library = Components.create({ actions = { actions = { Buy = { params = { itemId = "string", ["quantity?"] = "number" } } } } })
 local screen = Instance.new("ScreenGui")
 screen.ResetOnSpawn = false
@@ -251,7 +251,7 @@ The model calls actions as `@Buy("iron_sword")` (or with named params from the l
 The server sends the declarations to the relay automatically as the `game.actions` prompt section when you pass `actions` to `Server.new`. To inspect or reuse the signature lines yourself, require the internal module and call `prompt()`:
 
 ```lua
-local Actions = require(ReplicatedStorage.OpenUI.transport.actions)
+local Actions = OpenUI.Actions
 local prompt = Actions.new(declarations):prompt()
 -- Buy(itemId: string, quantity?: number) — Buy an item...
 ```
@@ -259,7 +259,7 @@ local prompt = Actions.new(declarations):prompt()
 On the client, create a library with the same declarations and pass it to `Session.new({ library = ... })` so `@Buy(...)` is a known action:
 
 ```lua
-local Components = require(ReplicatedStorage.OpenUI.components)
+local Components = OpenUI.Components
 local library = Components.create({ actions = declarations })
 ```
 
@@ -284,7 +284,7 @@ Built-in behavior: `@ToAssistant("...")` sends `type = "continue_conversation"`;
 `src/OpenUI/assets.luau` resolves model ids to real Roblox assets; the model never invents asset ids.
 
 ```lua
-local Assets = require(ReplicatedStorage.OpenUI.assets)
+local Assets = OpenUI.Assets
 
 local catalog = Assets.new({
 	{
@@ -374,7 +374,7 @@ Direct relay request shape:
 }
 ```
 
-The relay also accepts an optional `locale` string (BCP-47-ish, <=16 chars, for example `pt-br`). Wrong types return `400 {"error":"locale must be a string"}`; malformed tags return `400 {"error":"locale must be a valid locale tag"}`. Non-English locales append one instruction line so player-facing text is written in that language while ids, actions, component names and code stay in English. `OpenUI.Server.new` does not send `locale` yet; `src/OpenUI/transport/locale.luau` exposes `Locale.forPlayer(player)` for direct relay calls.
+The relay also accepts an optional `locale` string (BCP-47-ish, <=16 chars, for example `pt-br`). Wrong types return `400 {"error":"locale must be a string"}`; malformed tags return `400 {"error":"locale must be a valid locale tag"}`. Non-English locales append one instruction line so player-facing text is written in that language while ids, actions, component names and code stay in English. `OpenUI.Server.new` does not send `locale` yet; `OpenUI.Locale.forPlayer(player)` is exposed for direct relay calls.
 
 ## 5. Theming
 
@@ -441,10 +441,10 @@ local tuned = OpenUI.Themes.make(myTheme, {
 
 ### 5.4 Replacing a component
 
-Use `Components.create({ actions?, overrides? })` to build a library with overridden components. `overrides` is keyed by component name; each override is `function(props, ctx, default)` where `default(props, ctx)` renders the built-in component. Unknown names and non-function overrides error. The module is at `ReplicatedStorage.OpenUI.components`; it is not re-exported on the `OpenUI` table in this revision.
+Use `Components.create({ actions?, overrides? })` to build a library with overridden components. `overrides` is keyed by component name; each override is `function(props, ctx, default)` where `default(props, ctx)` renders the built-in component. Unknown names and non-function overrides error. It is available as `OpenUI.Components`.
 
 ```lua
-local Components = require(ReplicatedStorage.OpenUI.components)
+local Components = OpenUI.Components
 
 local myLibrary = Components.create({
 	actions = declarations,
@@ -469,10 +469,10 @@ A component is `function(props, ctx): VNode?`; `ctx` carries `theme`, `platform`
 
 ### 5.5 Optional panel host
 
-`src/OpenUI/render/panel-host.luau` places answers on screen without fighting your HUD. It is not re-exported on the `OpenUI` table in this revision; require its module path:
+`src/OpenUI/render/panel-host.luau` places answers on screen without fighting your HUD. It is available as `OpenUI.PanelHost`:
 
 ```lua
-local PanelHost = require(ReplicatedStorage.OpenUI.render["panel-host"])
+local PanelHost = OpenUI.PanelHost
 local host = PanelHost.new({ theme = myTheme })
 ```
 
@@ -480,10 +480,10 @@ local host = PanelHost.new({ theme = myTheme })
 
 ### 5.6 Optional ask bar
 
-`src/OpenUI/render/ask-bar.luau` is a themed bottom-center input with a send button and up to four suggestion chips:
+`src/OpenUI/render/ask-bar.luau` is a themed bottom-center input with a send button and up to four suggestion chips. It is available as `OpenUI.AskBar`:
 
 ```lua
-local AskBar = require(ReplicatedStorage.OpenUI.render["ask-bar"])
+local AskBar = OpenUI.AskBar
 local askRemote = ReplicatedStorage:WaitForChild("Ask")
 local bar = AskBar.new({
 	parent = screen,
@@ -502,10 +502,10 @@ Options: `host?`, `parent`, `theme`, `placeholder?`, `suggestions?`, `maxLength?
 
 ### 5.7 Optional UI sounds
 
-`src/OpenUI/render/sound.luau` pre-creates one `Sound` per kind in an `OpenUISounds` `SoundGroup`:
+`src/OpenUI/render/sound.luau` pre-creates one `Sound` per kind in an `OpenUISounds` `SoundGroup`. It is available as `OpenUI.Sound`:
 
 ```lua
-local Sound = require(ReplicatedStorage.OpenUI.render.sound)
+local Sound = OpenUI.Sound
 local sound = Sound.new({ theme = myTheme, volume = 0.5 })
 sound:play("press")
 ```
@@ -524,7 +524,7 @@ Options:
 - Broadcast (text other players can see, such as a world sign): override `textFilter` with `Filter.roblox(player, nil, "broadcast")`, which uses `GetNonChatStringForBroadcastAsync` and is stricter:
 
 ```lua
-local Filter = require(ReplicatedStorage.OpenUI.transport.filter)
+local Filter = OpenUI.Filter
 local server = OpenUI.Server.new({
 	relayUrl = relayUrl,
 	secret = secret,

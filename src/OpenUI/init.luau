@@ -22,6 +22,14 @@ OpenUI.Server = require("@self/transport/Server")
 OpenUI.Client = require("@self/transport/Client")
 OpenUI.Library = require("@self/lang/library")
 -- The Brickbloom component library (Panel, Shop, ItemTile, Dialogue, Quest, ...).
+OpenUI.Components = require("@self/components")
 OpenUI.library = require("@self/components").library
+OpenUI.Assets = require("@self/assets")
+OpenUI.Filter = require("@self/transport/filter")
+OpenUI.Actions = require("@self/transport/actions")
+OpenUI.PanelHost = require("@self/render/panel-host")
+OpenUI.AskBar = require("@self/render/ask-bar")
+OpenUI.Sound = require("@self/render/sound")
+OpenUI.Locale = require("@self/transport/locale")
 
 return OpenUI
