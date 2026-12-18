@@ -4,6 +4,7 @@
 -- render and that no instance is destroyed-then-recreated at the same reconciler key.
 
 local T = require("../t")
+local Engine = require("../support/engine")
 -- Cache the real task shim before the benchmark harness installs its temporary deterministic
 -- globals; otherwise a fresh process would keep its fake task for later specs.
 require("../../src/OpenUI/lang/task")
@@ -14,7 +15,12 @@ local suiteCache: any = nil
 
 local function suite(): any
 	if suiteCache == nil then
-		suiteCache = Lib.runSuite({ examples = examples })
+		-- The 1-character stream is the expensive full-fidelity run: keep it in Lune, but
+		-- use the two coarser chunk sizes in the 5-minute engine task.
+		suiteCache = Lib.runSuite({
+			examples = examples,
+			chunkSizes = if Engine.isEngine() then { 8, 32 } else nil,
+		})
 	end
 	return suiteCache
 end

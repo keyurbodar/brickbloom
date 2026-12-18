@@ -214,52 +214,60 @@ return function(it)
 	end)
 
 	it("provides UserInputService, GuiService and RunService", function()
-		local uis = R.UserInputService
-		T.eq(uis.TouchEnabled, false)
-		T.eq(uis.GamepadEnabled, false)
-		T.eq(uis.KeyboardEnabled, true)
-		uis.TouchEnabled = true
-		uis.GamepadEnabled = true
-		uis.KeyboardEnabled = false
-		T.eq(uis.TouchEnabled, true)
-		T.eq(uis.GamepadEnabled, true)
-		T.eq(uis.KeyboardEnabled, false)
-		local inputName = nil
-		local inputConn = uis.InputBegan:Connect(function(input: any)
-			inputName = input.KeyCode.Name
-		end)
-		R.Mock.fire(uis, "InputBegan", { KeyCode = Enum.KeyCode.A })
-		T.eq(inputName, "A")
-		inputConn:Disconnect()
-		-- restore defaults for other specs
-		uis.TouchEnabled = false
-		uis.GamepadEnabled = false
-		uis.KeyboardEnabled = true
+		-- Exercises the Lune mock itself; the engine has real, mostly read-only services.
+		Engine.unlessEngine(function()
+			local uis = R.UserInputService
+			-- These defaults describe the Lune mock, not the real server engine.
+			do
+				T.eq(uis.TouchEnabled, false)
+				T.eq(uis.GamepadEnabled, false)
+				T.eq(uis.KeyboardEnabled, true)
+			end
+			uis.TouchEnabled = true
+			uis.GamepadEnabled = true
+			uis.KeyboardEnabled = false
+			T.eq(uis.TouchEnabled, true)
+			T.eq(uis.GamepadEnabled, true)
+			T.eq(uis.KeyboardEnabled, false)
+			local inputName = nil
+			local inputConn = uis.InputBegan:Connect(function(input: any)
+				inputName = input.KeyCode.Name
+			end)
+			R.Mock.fire(uis, "InputBegan", { KeyCode = Enum.KeyCode.A })
+			T.eq(inputName, "A")
+			inputConn:Disconnect()
+			-- restore defaults for other specs
+			uis.TouchEnabled = false
+			uis.GamepadEnabled = false
+			uis.KeyboardEnabled = true
 
-		local frame = R.Instance.new("Frame")
-		R.GuiService.SelectedObject = frame
-		T.eq(R.GuiService.SelectedObject, frame)
-		local selectedHits = 0
-		R.GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
-			selectedHits += 1
-		end)
-		R.GuiService.SelectedObject = nil
-		T.eq(R.GuiService.SelectedObject, nil)
-		T.eq(selectedHits, 1)
+			local frame = R.Instance.new("Frame")
+			R.GuiService.SelectedObject = frame
+			T.eq(R.GuiService.SelectedObject, frame)
+			local selectedHits = 0
+			R.GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+				selectedHits += 1
+			end)
+			R.GuiService.SelectedObject = nil
+			T.eq(R.GuiService.SelectedObject, nil)
+			T.eq(selectedHits, 1)
 
-		T.eq(R.RunService.IsStudio, false)
-		T.eq(R.RunService.IsServer, false)
-		T.eq(R.RunService.IsClient, true)
-		local beats = {}
-		R.RunService.Heartbeat:Connect(function(dt: number)
-			table.insert(beats, dt)
+			do
+				T.eq(R.RunService.IsStudio, false)
+				T.eq(R.RunService.IsServer, false)
+				T.eq(R.RunService.IsClient, true)
+			end
+			local beats = {}
+			R.RunService.Heartbeat:Connect(function(dt: number)
+				table.insert(beats, dt)
+			end)
+			R.Mock.step(0.5)
+			T.eq(#beats, 1)
+			approx(beats[1], 0.5)
+			R.RunService.IsStudio = true
+			T.eq(R.RunService.IsStudio, true)
+			R.RunService.IsStudio = false
 		end)
-		R.Mock.step(0.5)
-		T.eq(#beats, 1)
-		approx(beats[1], 0.5)
-		R.RunService.IsStudio = true
-		T.eq(R.RunService.IsStudio, true)
-		R.RunService.IsStudio = false
 	end)
 
 	it("provides Players.LocalPlayer with PlayerGui", function()

@@ -631,6 +631,18 @@ function generateBundle({
 	lines.push("end");
 	lines.push("table.insert(__parts, ']}')");
 	lines.push("print(table.concat(__parts))");
+	if (!engine) {
+		lines.push("if _G ~= nil then");
+		lines.push('\tlocal __dryRunExit = rawget(_G, "__OPENUI_DRY_RUN_EXIT")');
+		lines.push("\tif __dryRunExit ~= nil then");
+		lines.push("\t\tif __failed == 0 then");
+		lines.push("\t\t\t__dryRunExit(0)");
+		lines.push("\t\telse");
+		lines.push("\t\t\t__dryRunExit(1)");
+		lines.push("\t\tend");
+		lines.push("\tend");
+		lines.push("end");
+	}
 	lines.push("");
 	lines.push(
 		"return { ok = __failed == 0, passed = __passed, failed = __failed, skipped = __skipped, failures = __failures }",
@@ -723,7 +735,7 @@ export function buildBundles({
 	const analyzer = createAnalyzer(root);
 	const allSpecs = discoverSpecs(root);
 	const skipped = [];
-	const units = [];
+	let units = [];
 
 	// Keep src/OpenUI/lang/json.luau available for the @lune/serde shim in every bundle.
 	const serdeJsonClosure = analyzer.analyzeClosure("src/OpenUI/lang/json.luau");
@@ -770,24 +782,130 @@ export function buildBundles({
 		units.push({ spec, modules, virtual });
 	}
 
-	// A spec that cannot fit even alone (large fixtures) is skipped, not fatal.
-	for (let i = units.length - 1; i >= 0; i--) {
-		const unit = units[i];
+	const generateUnit = (unit) => {
+		const modules = [...unit.modules].sort();
+		const virtualFiles = [...unit.virtual].sort();
+		const specs = [unit.spec];
 		const code = generateBundle({
-			modules: [...unit.modules].sort(),
-			virtualFiles: [...unit.virtual].sort(),
-			specs: [unit.spec],
+			modules,
+			virtualFiles,
+			specs,
 			skipped,
 			analyzer,
 			engine,
+			virtualOverrides: unit.virtualOverrides ?? null,
 		});
-		const bytes = Buffer.byteLength(code, "utf8");
-		if (bytes > maxBytes) {
+		return {
+			code,
+			bytes: Buffer.byteLength(code, "utf8"),
+			specs,
+			modules,
+			virtualFiles,
+		};
+	};
+
+	const SHARD_RESERVE_BYTES = 4096;
+
+	// Large golden fixtures are JSON case arrays. Split the case array across bundles so every
+	// shard fits; Lune still loads the original unsharded file and runs every case in one spec.
+	const shardGoldenUnit = (unit) => {
+		if (!unit.spec.startsWith("tests/golden/")) return null;
+		const name = path.posix.basename(unit.spec).slice(0, -SPEC_SUFFIX.length);
+		const goldenFile = `tests/golden/${name}.json`;
+		if (!unit.virtual.has(goldenFile)) return null;
+		const elements = splitJsonArrayElements(analyzer.readVirtual(goldenFile));
+		if (elements === null || elements.length <= 1) return null;
+
+		const modules = [...unit.modules].sort();
+		const virtualFiles = [...unit.virtual].sort();
+		const generateShard = (shardElements) =>
+			generateBundle({
+				modules,
+				virtualFiles,
+				specs: [unit.spec],
+				skipped,
+				analyzer,
+				engine,
+				virtualOverrides: new Map([[goldenFile, formatJsonArray(shardElements)]]),
+			});
+
+		const baseBytes = Buffer.byteLength(generateShard([]), "utf8");
+		const limit = maxBytes - SHARD_RESERVE_BYTES;
+		if (baseBytes > limit) return null;
+
+		const groups = [];
+		let current = [];
+		let currentSize = 2;
+		for (const element of elements) {
+			const elementSize = Buffer.byteLength(element, "utf8");
+			const added = current.length === 0 ? elementSize : elementSize + 1;
+			// baseBytes was generated with "[]"; swapping those two bytes for the formatted
+			// shard array changes the bundle size by exactly the array size difference.
+			if (current.length > 0 && baseBytes - 2 + currentSize + added > limit) {
+				groups.push(current);
+				current = [element];
+				currentSize = 2 + elementSize;
+			} else {
+				current.push(element);
+				currentSize += added;
+			}
+		}
+		if (current.length > 0) groups.push(current);
+
+		const shardUnits = [];
+		const stack = [...groups].reverse();
+		while (stack.length > 0) {
+			const group = stack.pop();
+			const code = generateShard(group);
+			if (Buffer.byteLength(code, "utf8") <= maxBytes) {
+				shardUnits.push({
+					...unit,
+					virtualOverrides: new Map([[goldenFile, formatJsonArray(group)]]),
+					solo: true,
+					shard: { file: goldenFile, cases: group.length },
+				});
+			} else if (group.length <= 1) {
+				return null;
+			} else {
+				const mid = Math.ceil(group.length / 2);
+				stack.push(group.slice(mid), group.slice(0, mid));
+			}
+		}
+		return shardUnits.length > 0 ? shardUnits : null;
+	};
+
+	// A spec that cannot fit even alone is sharded if it is a golden fixture spec, otherwise
+	// skipped (not fatal).
+	const orderedUnits = [];
+	for (const unit of units) {
+		const built = generateUnit(unit);
+		if (built.bytes <= maxBytes) {
+			orderedUnits.push(unit);
+		} else if (unit.spec.startsWith("tests/golden/")) {
+			orderedUnits.push({ shardCandidate: unit, bytes: built.bytes });
+		} else {
 			skipped.push({
 				file: unit.spec,
-				reason: `needs ${bytes} bytes alone, over the ${maxBytes}-byte bundle limit (Luau Execution scripts are capped at 1 MiB)`,
+				reason: `needs ${built.bytes} bytes alone, over the ${maxBytes}-byte bundle limit (Luau Execution scripts are capped at 1 MiB)`,
 			});
-			units.splice(i, 1);
+		}
+	}
+	// Resolve golden shards after all non-shardable skip reasons are recorded so the embedded
+	// skipped list is final before measuring shard sizes.
+	units = [];
+	for (const entry of orderedUnits) {
+		if (entry.shardCandidate !== undefined) {
+			const sharded = shardGoldenUnit(entry.shardCandidate);
+			if (sharded !== null) {
+				units.push(...sharded);
+			} else {
+				skipped.push({
+					file: entry.shardCandidate.spec,
+					reason: `needs ${entry.bytes} bytes alone, over the ${maxBytes}-byte bundle limit (Luau Execution scripts are capped at 1 MiB)`,
+				});
+			}
+		} else {
+			units.push(entry);
 		}
 	}
 
@@ -805,6 +923,7 @@ export function buildBundles({
 			skipped,
 			analyzer,
 			engine,
+			virtualOverrides: g.virtualOverrides ?? null,
 		});
 		return {
 			code,
@@ -828,6 +947,22 @@ export function buildBundles({
 	};
 
 	for (const unit of units) {
+		if (unit.solo) {
+			commitGroup();
+			const built = generate({
+				specs: [unit.spec],
+				modules: new Set(unit.modules),
+				virtual: new Set(unit.virtual),
+				virtualOverrides: unit.virtualOverrides,
+			});
+			if (built.bytes > maxBytes) {
+				throw new Error(
+					`shard for ${unit.spec} needs ${built.bytes} bytes, over the configured bundle limit ${maxBytes}`,
+				);
+			}
+			bundles.push(built);
+			continue;
+		}
 		const trial = {
 			specs: [...group.specs, unit.spec],
 			modules: new Set([...group.modules, ...unit.modules]),
@@ -866,7 +1001,7 @@ export function buildBundles({
 		bundles: bundles.map((bundle, index) => ({ index, ...bundle })),
 		skipped,
 		allSpecs,
-		activeSpecs: units.map((u) => u.spec),
+		activeSpecs: [...new Set(units.map((u) => u.spec))],
 	};
 }
 

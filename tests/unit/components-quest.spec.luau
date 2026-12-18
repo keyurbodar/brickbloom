@@ -19,8 +19,22 @@ if rb.TweenInfo ~= nil then
 	env.TweenInfo = rb.TweenInfo
 else
 	env.TweenInfo = {
-		new = function(time: number, easingStyle: any, easingDirection: any)
-			return { Time = time, EasingStyle = easingStyle, EasingDirection = easingDirection }
+		new = function(
+			time: number?,
+			easingStyle: any?,
+			easingDirection: any?,
+			repeatCount: number?,
+			reverses: boolean?,
+			delayTime: number?
+		)
+			return {
+				Time = time or 0,
+				EasingStyle = easingStyle,
+				EasingDirection = easingDirection,
+				RepeatCount = repeatCount or 0,
+				Reverses = reverses or false,
+				DelayTime = delayTime or 0,
+			}
 		end,
 	}
 end

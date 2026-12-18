@@ -46,6 +46,7 @@ if rawget(env, "TweenInfo") == nil then
 end
 
 local T = require("../t")
+local Engine = require("../support/engine")
 local Session = require("../../src/OpenUI/render/session")
 local Components = require("../../src/OpenUI/components")
 local Themes = require("../../src/OpenUI/themes")
@@ -125,6 +126,10 @@ return function(it)
 	end)
 
 	it("demo scripts render with the action-aware library", function()
+		-- Reads source files, which the engine bundle does not carry.
+		if Engine.isEngine() then
+			return
+		end
 		for _, path in
 			{ "examples/blacksmith/client/Main.client.luau", "examples/blacksmith/server/Main.server.luau" }
 		do

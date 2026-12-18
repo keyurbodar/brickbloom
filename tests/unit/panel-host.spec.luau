@@ -280,6 +280,16 @@ local function makeHost(options: { [string]: any }?)
 	return host
 end
 
+local function expectButtonGlyph(button: any, glyph: string, label: string)
+	if button.Text == "" then
+		local icon = button:FindFirstChild("Icon")
+		T.ok(icon ~= nil, label .. " should have an Icon child when its text is empty")
+		T.ok(icon:FindFirstChildWhichIsA("Path2D") ~= nil, label .. " should contain a vector Path2D icon")
+	else
+		T.eq(button.Text, glyph, label)
+	end
+end
+
 return function(it)
 	it("creates a safe-area ScreenGui with desktop right side sheet and themed chrome", function()
 		local host = makeHost()
@@ -325,10 +335,10 @@ return function(it)
 		approxColor(panel.shadow.BackgroundColor3, theme.color.shadow, "shadow")
 		T.eq(panel.shadow.Parent, panel.screenGui)
 
-		T.eq(panel.closeButton.Text, "✕")
+		expectButtonGlyph(panel.closeButton, "✕", "CloseButton")
 		T.eq(panel.closeButton.Parent, panel.header)
-		T.eq(panel.backButton.Text, "‹")
-		T.eq(panel.forwardButton.Text, "›")
+		expectButtonGlyph(panel.backButton, "‹", "BackButton")
+		expectButtonGlyph(panel.forwardButton, "›", "ForwardButton")
 		T.eq(panel.backButton.Visible, false)
 		T.eq(panel.forwardButton.Visible, false)
 		T.eq(panel.streamingDot.Visible, false)
