@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openui-roblox-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-31",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ANSWER_SESSION",
+        "class_name": "AnswerSession"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["AnswerSession"]
+    }
+  ],
+  "vars": {
+    "LLM_BASE_URL": "https://opencode.ai/zen/go/v1",
+    "LLM_MODELS": "iceman-contributor-free,subq-savant-1.4-free,hy4-flash"
+  }
+}

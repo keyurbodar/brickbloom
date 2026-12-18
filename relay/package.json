@@ -1,0 +1,26 @@
+{
+  "name": "openui-roblox-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate-system-prompt.mjs",
+    "dev": "pnpm run generate && wrangler dev",
+    "test": "pnpm run generate && vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm run generate && wrangler deploy --dry-run --outdir .build",
+    "deploy": "pnpm run generate && wrangler deploy",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.3.1",
+    "hono": "4.13.27"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.12.0",
+    "@cloudflare/workers-types": "4.20260103.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7",
+    "wrangler": "4.176.0"
+  }
+}

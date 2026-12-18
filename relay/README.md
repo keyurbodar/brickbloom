@@ -1,0 +1,84 @@
+# OpenUI Roblox relay
+
+Cloudflare Worker (Hono) + one SQLite-backed Durable Object per answer. A Roblox game server POSTs a conversation, the relay asks an OpenAI-compatible LLM to answer in OpenUI Lang, and streams persisted deltas back over SSE or polling.
+
+## API
+
+All `/v1/*` requests require `Authorization: Bearer <RELAY_SECRET>`.
+
+- `GET /healthz` (no auth) → `{ "ok": true }`
+- `POST /v1/answers` body `{ "messages": [{ "role": "user", "content": "..." }] }` → `{ "id": "..." }`.
+  Creates a Durable Object named by a random UUID and starts generation inside the DO.
+- `GET /v1/answers/:id/stream` → `text/event-stream`. Replays stored chunks, then live ones:
+  - `event: delta` / `data: {"seq":1,"text":"..."}`
+  - `event: done` / `data: {"model":"..."}` (or `event: error` / `data: {"message":"..."}`)
+- `GET /v1/answers/:id/poll?after=<seq>` →
+  `{ "chunks": [{ "seq": 1, "text": "..." }], "done": true, "model": "...", "error": "..." }`
+  (`model` is present once a model has answered; `error` is present on failure; `done` is true for both `done` and `error` states). `after` is the last sequence number already received.
+- Unknown ids return `404 { "error": "not found" }`.
+
+## LLM and fallback chain
+
+- `LLM_BASE_URL` defaults to `https://opencode.ai/zen/go/v1`
+- `LLM_API_KEY` is a secret (local: `.dev.vars`, deployed: `wrangler secret put LLM_API_KEY`)
+- `LLM_MODELS` defaults to `iceman-contributor-free,subq-savant-1.4-free,hy4-flash`
+
+Models are tried in order. The relay moves to the next model if the request fails before the first text token: any non-2xx HTTP status (including 404 unknown model, 429, 5xx), network error, empty stream, or a 20-second timeout to first byte/body data. Once a model has produced a token, errors are terminal instead of falling back, so output is never mixed across models. The winning model is stored and returned by poll and the `done` event. OpenCode Go requests include a stable `x-opencode-session` per answer and a client `User-Agent`, as required by that endpoint.
+
+## System prompt generation
+
+`library.spec.json` is the OpenUI library spec (placeholder copied from `tests/fixtures/1.0/library.json`). `scripts/generate-system-prompt.mjs` calls `generateSystemPrompt({ library: spec })` from `@openuidev/lang-core@1.3.1` in Node at build time and writes `src/system-prompt.generated.ts`. Running `pnpm generate` (also done automatically by `dev`, `test`, `build`, and `deploy`) regenerates it, so replacing `library.spec.json` updates the prompt without pulling `@openuidev/lang-core` into Workerd.
+
+## Durable Object and background generation
+
+Each answer DO (`AnswerSession`) owns its SQLite database:
+
+- `meta(key, value)` stores `status`, `model`, `error`, `messages`, and `session_id`
+- `chunks(seq, text)` stores every non-empty text delta with an explicit increasing sequence number
+
+`POST /start` persists `running`, then starts `run()` via `this.ctx.waitUntil(...)` inside the DO and returns immediately. All LLM `fetch()` calls and SSE parsing happen inside the DO, not in the Worker request that created the answer. `ctx.waitUntil` keeps a DO from being evicted until its promise settles or up to 15 minutes (Cloudflare Durable Objects lifecycle docs), so generation does not depend on a connected SSE client. SSE endpoints and polling only read persisted chunks; they never own the LLM fetch.
+
+Verified:
+
+- Automated tests create an answer and wait for completion via polling without ever opening `/stream`; the stored chunks and model are complete, and a later `/stream` request replays all deltas and `done`.
+- Automated test cancels an SSE response body immediately after creation; polling still reaches `done` with all 3 chunks.
+- Against `wrangler dev` with the real LLM: created an answer, made no stream connection and no requests for 6 seconds, then the first poll returned `done=true chunks=3 model=iceman-contributor-free`; a late `/stream` replay emitted 3 `delta` events and a `done` event.
+
+Note: after the 15-minute/eviction window, chunks already written remain in SQLite and can still be polled/streamed, but an interrupted generation is not resumed.
+
+## Commands
+
+```sh
+cd relay
+pnpm install
+```
+
+Local dev needs `relay/.dev.vars` (gitignored):
+
+```sh
+RELAY_SECRET=<random-shared-secret>
+LLM_API_KEY=<opencode-api-key>
+```
+
+```sh
+# dev (regenerates system prompt, starts Worker + DO on http://127.0.0.1:8787)
+pnpm dev
+
+# smoke against a running relay (prints streamed text and model)
+RELAY_URL=http://127.0.0.1:8787 RELAY_SECRET=<same-secret> node scripts/smoke.mjs "Your question here"
+# or: RELAY_URL=... RELAY_SECRET=... pnpm smoke
+
+# tests (Workers runtime via @cloudflare/vitest-pool-workers, mocked streaming LLM)
+pnpm test
+
+# typecheck / dry-run bundle
+pnpm typecheck
+pnpm build
+
+# deploy (not run by this task; upload secrets once first)
+wrangler secret put RELAY_SECRET
+wrangler secret put LLM_API_KEY
+pnpm deploy
+```
+
+`wrangler.jsonc` uses `new_sqlite_classes` for `AnswerSession`, so the DO is SQLite-backed and compatible with the Workers free plan.
