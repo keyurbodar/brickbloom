@@ -1444,6 +1444,11 @@ local function runExample(example: any): any
 				if findOwnHost(rec, nil, "OwnedBadge") == nil then
 					addFailure(rec.statementId or typeName, "owned ItemTile shows no OwnedBadge")
 				end
+			elseif isNullish(rec.props.action) and isNullish(rec.props.price) then
+				-- Nothing to buy (a trade, reward or inventory item): no Buy button.
+				if findOwnHost(rec, "TextButton", "BuyButton") ~= nil then
+					addFailure(rec.statementId or typeName, "display-only ItemTile shows a BuyButton")
+				end
 			else
 				local stock = tonumber(rec.props.stock)
 				if stock ~= nil and stock <= 0 then

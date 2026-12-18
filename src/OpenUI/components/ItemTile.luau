@@ -250,7 +250,12 @@ local function component(props: any, ctx: any): any
 		action = nil
 	end
 
-	local actionNode: any
+	-- A tile with neither a price nor an action is just showing an item (a trade,
+	-- a reward), so it gets no Buy button.
+	local showsAction = action ~= nil or not Js.isNullish(props.price)
+	local inGrid = type(ctx.scope) == "table" and ctx.scope.gridCell == true
+
+	local actionNode: any = nil
 	if props.owned == true then
 		actionNode = P.badge(theme, {
 			name = "OwnedBadge",
@@ -258,7 +263,7 @@ local function component(props: any, ctx: any): any
 			tone = "success",
 			zIndex = 3,
 		})
-	else
+	elseif showsAction then
 		local soldOut = stock ~= nil and stock <= 0
 		actionNode = P.button(theme, ctx, {
 			actionKey = "Buy " .. name,
@@ -308,17 +313,21 @@ local function component(props: any, ctx: any): any
 	if priceRow ~= nil then
 		table.insert(content, priceRow)
 	end
-	-- Takes up the slack so the button sits on the tile's bottom edge.
-	table.insert(
-		content,
-		V.h("Frame", {
-			Name = "Spacer",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 0),
-		}, { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) })
-	)
-	table.insert(content, actionNode)
+	if inGrid then
+		-- Takes up the slack so the button sits on the cell's bottom edge.
+		table.insert(
+			content,
+			V.h("Frame", {
+				Name = "Spacer",
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 0),
+			}, { V.h("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) })
+		)
+	end
+	if actionNode ~= nil then
+		table.insert(content, actionNode)
+	end
 
 	return P.panel(
 		theme,
@@ -331,16 +340,16 @@ local function component(props: any, ctx: any): any
 			padding = theme.space.md,
 			gradient = gradient,
 			zIndex = 1,
-			-- A grid cell overrides this; alone, the tile keeps its full height.
-			size = UDim2.new(1, 0, 0, heightFor(theme, touch)),
-			automaticSize = Enum.AutomaticSize.None,
+			-- In a grid the cell sets the size; alone, the tile fits its content.
+			size = if inGrid then UDim2.new(1, 0, 0, heightFor(theme, touch)) else nil,
+			automaticSize = if inGrid then Enum.AutomaticSize.None else nil,
 		},
 		P.stack(theme, {
 			name = "ItemTileContent",
 			direction = "vertical",
 			gap = theme.space.sm,
-			size = UDim2.fromScale(1, 1),
-			automaticSize = Enum.AutomaticSize.None,
+			size = if inGrid then UDim2.fromScale(1, 1) else nil,
+			automaticSize = if inGrid then Enum.AutomaticSize.None else nil,
 			animated = false,
 		}, content)
 	)

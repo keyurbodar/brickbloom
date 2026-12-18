@@ -121,6 +121,7 @@ local function component(props: any, ctx: any): any
 	end
 	local tileScope = Layout.scopeWithWidth(ctx, tileWidth)
 	tileScope.currency = currency
+	tileScope.gridCell = true
 	local items = ctx.renderList(rawItems, tileScope)
 	local tileHeight = ItemTile.heightFor(theme, touch)
 	local gridProps: { [string]: any } = {

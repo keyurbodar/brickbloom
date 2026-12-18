@@ -115,7 +115,15 @@ local function component(props: any, ctx: any): any
 			end
 		end
 	end
-	local children = ctx.renderList(props.children, ctx.scope)
+	-- Children fill fixed grid cells; tiles use this to pin their button to the bottom.
+	local cellScope: { [string]: any } = {}
+	if type(ctx.scope) == "table" then
+		for key, value in ctx.scope do
+			cellScope[key] = value
+		end
+	end
+	cellScope.gridCell = true
+	local children = ctx.renderList(props.children, cellScope)
 
 	local propsHost: { [string]: any } = {
 		Name = "Grid",
