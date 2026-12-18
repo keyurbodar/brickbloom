@@ -1,0 +1,159 @@
+--!strict
+-- Grid: responsive tile grid built with UIGridLayout.
+
+local Js = require("../lang/js")
+local V = require("../render/vnode")
+local P = require("./primitives")
+
+local CHILD_COMPONENTS = {
+	"Panel",
+	"Stack",
+	"Card",
+	"Grid",
+	"Tabs",
+	"Tab",
+	"Divider",
+	"Text",
+	"Title",
+	"Tag",
+	"Callout",
+	"Metric",
+	"ItemTile",
+	"Shop",
+	"Dialogue",
+	"Choice",
+	"Quest",
+	"Objective",
+	"Reward",
+	"StatBar",
+	"Leaderboard",
+	"Confirm",
+	"Countdown",
+	"Button",
+	"Buttons",
+	"Form",
+	"Input",
+	"Select",
+	"SelectItem",
+	"Toggle",
+	"Slider",
+	"Stepper",
+	"Table",
+	"Col",
+	"BarChart",
+	"LineChart",
+	"Series",
+	"Progress",
+}
+
+local function childUnion(): any
+	local options = {}
+	for _, name in CHILD_COMPONENTS do
+		table.insert(options, { ["$ref"] = "#/$defs/" .. name })
+	end
+	return options
+end
+
+local function viewportWidth(ctx: any): number
+	local vp = if ctx ~= nil and ctx.platform ~= nil then ctx.platform.viewport else nil
+	if vp == nil then
+		return 1280
+	end
+	local ok, value = pcall(function()
+		return vp.X
+	end)
+	if ok and type(value) == "number" and value > 0 then
+		return value
+	end
+	ok, value = pcall(function()
+		return vp.x
+	end)
+	if ok and type(value) == "number" and value > 0 then
+		return value
+	end
+	ok, value = pcall(function()
+		return vp.width
+	end)
+	if ok and type(value) == "number" and value > 0 then
+		return value
+	end
+	return 1280
+end
+
+local function resolveColumns(props: any, width: number): number
+	local requested = 2
+	local raw = props.columns
+	if type(raw) == "number" and raw >= 1 then
+		requested = math.floor(raw)
+	elseif not Js.isNullish(raw) then
+		local parsed = tonumber(raw)
+		if parsed ~= nil and parsed >= 1 then
+			requested = math.floor(parsed)
+		end
+	end
+	local columns = math.max(1, requested)
+	if width <= 480 then
+		columns = math.min(columns, 2)
+	elseif width <= 720 then
+		columns = math.min(columns, 3)
+	end
+	return math.max(1, columns)
+end
+
+local function component(props: any, ctx: any): any
+	local theme = ctx.theme
+	local width = viewportWidth(ctx)
+	local columns = resolveColumns(props, width)
+	local gap = theme.space.sm
+	local usableWidth = math.max(120, width - theme.space.lg * 2)
+	local cellHeight = math.clamp(math.floor(usableWidth / columns * 0.8), 96, 168)
+	local children = ctx.renderList(props.children, ctx.scope)
+
+	local propsHost: { [string]: any } = {
+		Name = "Grid",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ClipsDescendants = false,
+		Active = false,
+	}
+	propsHost.Enter = P.enter(theme).Enter
+
+	return V.h("Frame", propsHost, {
+		V.h("UIGridLayout", {
+			Name = "GridLayout",
+			CellSize = UDim2.new(1 / columns, -(gap * (columns - 1)) / columns, 0, cellHeight),
+			CellPadding = UDim2.fromOffset(gap, gap),
+			FillDirection = Enum.FillDirection.Horizontal,
+			FillDirectionMaxCells = 0,
+			StartCorner = Enum.StartCorner.TopLeft,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			VerticalAlignment = Enum.VerticalAlignment.Top,
+		}),
+		children,
+	})
+end
+
+return {
+	name = "Grid",
+	description = "Tile grid for shops, inventories and rewards; keep to six tiles or fewer on mobile.",
+	props = {
+		{
+			"children",
+			{
+				type = "array",
+				items = { anyOf = Js.array(childUnion()) },
+			},
+			required = true,
+			description = "Components to place in grid cells.",
+		},
+		{
+			"columns",
+			{ type = "number" },
+			description = "Number of tile columns per row (default 2; use 2-3 on phones).",
+		},
+	},
+	component = component,
+}
