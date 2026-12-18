@@ -373,7 +373,10 @@ function Session._renderElement(
 	end
 
 	-- Fire an action, as a click would. `label` is what the user "said" (the button text).
-	function ctx.trigger(label: string, action: any?)
+	-- `inForm` names the form whose values go with the action; it defaults to the form this
+	-- element sits in. A Form's own submit button passes its name.
+	function ctx.trigger(label: string, action: any?, inForm: string?)
+		local actionForm = if inForm ~= nil then inForm else formName
 		local current = session.actionStates[label]
 		if current ~= nil and current.status == "busy" then
 			return
@@ -381,7 +384,7 @@ function Session._renderElement(
 		session:_playSound("press")
 		resolveTask(session.host).spawn(function()
 			session._pressedLabel = label
-			local ok, err = pcall(view.triggerAction, label, formName, action)
+			local ok, err = pcall(view.triggerAction, label, actionForm, action)
 			session._pressedLabel = nil
 			if not ok then
 				error(err, 0)

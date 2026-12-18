@@ -98,7 +98,7 @@ local function component(props: any, ctx: any): any
 				from = { Position = knobPosition(not isOn) },
 				info = theme.motion.fast,
 			},
-			Ref = function(inst: any)
+			Bind = function(inst: any)
 				knobRef = inst
 			end,
 		}, {

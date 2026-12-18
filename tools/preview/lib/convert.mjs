@@ -207,7 +207,9 @@ function sampleStops(stops, t) {
   return stops[stops.length - 1][1];
 }
 
-export function gradientCss(grad, baseColor) {
+// Roblox multiplies UIGradient.Color into BackgroundColor3, and BackgroundTransparency
+// still applies on top of UIGradient.Transparency.
+export function gradientCss(grad, baseColor, backgroundTransparency = 0) {
   const p = grad.props || {};
   const colorStops = (Array.isArray(p.Color) ? p.Color : [])
     .filter((s) => Array.isArray(s) && s.length >= 2)
@@ -223,9 +225,12 @@ export function gradientCss(grad, baseColor) {
   for (const [t] of transStops) ts.add(t);
   const sorted = [...ts].sort((a, b) => a - b);
   const parts = sorted.map((t) => {
-    const c = sampleStops(colors, t);
+    const g = sampleStops(colors, t);
+    const base = rgbArray(baseColor);
+    const c = colorStops.length ? [0, 1, 2].map((i) => (g[i] * base[i]) / 255) : g;
     const tr = transStops.length ? sampleStops(transStops, t) : 0;
-    return `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${clamp(1 - tr, 0, 1)}) ${(t * 100).toFixed(2)}%`;
+    const alpha = clamp((1 - tr) * (1 - backgroundTransparency), 0, 1);
+    return `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${alpha}) ${(t * 100).toFixed(2)}%`;
   });
   const rotation = num(p.Rotation, 0);
   // Roblox: 0deg = left->right, positive is counter-clockwise. CSS: 90deg = left->right.
@@ -299,19 +304,14 @@ function renderGuiNode(node, parentPos, opts) {
 
   let bgImage = null;
   if (dec.UIGradient) {
-    bgImage = gradientCss(dec.UIGradient, bgColor);
+    bgImage = gradientCss(dec.UIGradient, bgColor, bgTransparency ?? 0);
   }
 
   if (!isScreen) {
     if (bgImage && bgTransparency < 1) {
       styles["background-image"] = bgImage;
-      // If gradient colors carry full alpha, leave transparent base when bgTransparency is 1.
-      if (bgTransparency === 0) {
-        styles["background-color"] = "transparent";
-      } else if (bgTransparency > 0.001) {
-        // Approximate: base color alpha folded behind gradient (gradient alpha already encodes UIGradient transparency).
-        styles["background-color"] = rgba(bgColor, 1 - bgTransparency);
-      }
+      // The gradient already carries the base colour and both transparencies.
+      styles["background-color"] = "transparent";
     } else if (bgTransparency < 1) {
       styles["background-color"] = rgba(bgColor, 1 - bgTransparency);
     }

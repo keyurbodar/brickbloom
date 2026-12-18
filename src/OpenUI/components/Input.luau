@@ -63,7 +63,7 @@ local function component(props: any, ctx: any): any
 		Selectable = not disabled,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		Ref = function(inst: any)
+		Bind = function(inst: any)
 			textBoxRef = inst
 		end,
 		["Changed:Text"] = function(text: any)

@@ -152,7 +152,7 @@ local function component(props: any, ctx: any): any
 			Color = knobStrokeColor,
 			Thickness = theme.stroke.thin,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Ref = function(inst: any)
+			Bind = function(inst: any)
 				knobStrokeRef = inst
 			end,
 		}),
@@ -235,7 +235,7 @@ local function component(props: any, ctx: any): any
 			Color = trackStrokeColor,
 			Thickness = theme.stroke.thin,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Ref = function(inst: any)
+			Bind = function(inst: any)
 				trackStrokeRef = inst
 			end,
 		}),
@@ -249,7 +249,7 @@ local function component(props: any, ctx: any): any
 		BorderSizePixel = 0,
 		Active = not disabled,
 		Selectable = not disabled,
-		Ref = function(inst: any)
+		Bind = function(inst: any)
 			trackRef = inst
 		end,
 		["@SelectionGained"] = function()

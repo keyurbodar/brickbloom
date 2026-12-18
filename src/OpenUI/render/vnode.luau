@@ -8,6 +8,8 @@
 --   ["@Event"] = fn    connects inst.Event (the handler can change between renders)
 --   ["Changed:Prop"]   fn(newValue) on GetPropertyChangedSignal("Prop")
 --   Ref = fn(inst)     called once after mount
+--   Bind = fn(inst)    called after mount and after every update, so this render's
+--                      closures see the live instance (use it to capture references)
 --   Enter = { from = { Prop = startValue }, info = TweenInfo }   tweens from `from` to the props on mount
 -- Children may contain nil, false and nested arrays; they are flattened.
 

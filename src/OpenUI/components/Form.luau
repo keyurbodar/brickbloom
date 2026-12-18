@@ -68,7 +68,7 @@ local function component(props: any, ctx: any): any
 				if disabled then
 					return
 				end
-				ctx.trigger("Submit", submit)
+				ctx.trigger("Submit", submit, name)
 			end,
 		})
 		table.insert(children, button)

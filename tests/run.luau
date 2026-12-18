@@ -98,6 +98,6 @@ if jsonPath ~= nil then
 		serde.encode("json", { results = results, passed = passed, failed = failed }) .. "\n"
 	)
 end
-if failed > 0 then
-	process.exit(1)
-end
+-- Exit explicitly: a thread a spec left scheduled (a timer, a delayed retry) must not keep
+-- the run alive after the results are in.
+process.exit(if failed > 0 then 1 else 0)

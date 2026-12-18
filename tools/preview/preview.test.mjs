@@ -57,7 +57,8 @@ test("Frame: background, corner, stroke, gradient, padding, layout ignored", () 
   assert.match(html, /class="gui gui-Frame"/);
   assert.match(html, /data-class="Frame"/);
   assert.match(html, /data-name="TestFrame"/);
-  assert.match(html, /background-image:linear-gradient\(0deg, rgba\(255, 0, 0, 1\) 0\.00%, rgba\(0, 0, 255, 1\) 100\.00%\)/);
+  // Gradient colours multiply BackgroundColor3 (20, 40, 60); BackgroundTransparency 0.1 stays.
+  assert.match(html, /background-image:linear-gradient\(0deg, rgba\(20, 0, 0, 0\.9\) 0\.00%, rgba\(0, 0, 60, 0\.9\) 100\.00%\)/);
   assert.match(html, /border-radius:29px/); // 0.25 * min(200,100) + 4
   assert.match(html, /box-shadow:inset 0 0 0 2px rgba\(255, 0, 0, 0\.5\)/);
   assert.match(html, /overflow:hidden/);
@@ -233,11 +234,26 @@ test("UIGradient folds Transparency stops into alpha", () => {
         Rotation: 0,
       },
     },
-    [0, 0, 0]
+    [255, 255, 255]
   );
   assert.equal(
     css,
     "linear-gradient(90deg, rgba(255, 0, 0, 1) 0.00%, rgba(0, 0, 255, 0) 100.00%)"
+  );
+});
+
+test("UIGradient multiplies the background colour and keeps BackgroundTransparency", () => {
+  const css = gradientCss(
+    {
+      ClassName: "UIGradient",
+      props: { Color: [[0, [255, 255, 255]], [1, [128, 128, 128]]], Rotation: 90 },
+    },
+    [200, 100, 50],
+    0.8
+  );
+  assert.equal(
+    css,
+    "linear-gradient(0deg, rgba(200, 100, 50, 0.19999999999999996) 0.00%, rgba(100, 50, 25, 0.19999999999999996) 100.00%)"
   );
 });
 

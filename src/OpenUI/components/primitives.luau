@@ -647,11 +647,11 @@ function P.focusRing(theme: any, node: any, disabled: boolean): any
 			local childProps = child.props or {}
 			originalColor = childProps.Color
 			originalThickness = childProps.Thickness
-			local oldRef = childProps.Ref
-			childProps.Ref = function(inst: any)
+			local oldBind = childProps.Bind
+			childProps.Bind = function(inst: any)
 				strokeInst = inst
-				if oldRef ~= nil then
-					oldRef(inst)
+				if oldBind ~= nil then
+					oldBind(inst)
 				end
 			end
 			break

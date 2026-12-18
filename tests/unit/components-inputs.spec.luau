@@ -386,7 +386,7 @@ return function(it)
 		T.eq(ctx.lastSet(), "hey")
 
 		local fakeBox = { Text = "from-ref" }
-		box.props.Ref(fakeBox)
+		box.props.Bind(fakeBox)
 		box.props["@FocusLost"]()
 		T.eq(ctx.lastSet(), "from-ref")
 
@@ -489,7 +489,7 @@ return function(it)
 			AbsolutePosition = Vector2.new(100, 0),
 			AbsoluteSize = Vector2.new(200, 44),
 		}
-		track.props.Ref(fakeTrack)
+		track.props.Bind(fakeTrack)
 
 		track.props["@InputBegan"]({ Position = Vector2.new(100 + 0.44 * 200, 20) }, false)
 		T.eq(ctx.lastSet(), 40, "track click snaps 44 to step 10")
@@ -529,7 +529,7 @@ return function(it)
 		T.eq(lockedTrack.props.Selectable, false)
 		T.eq(lockedKnob.props.Active, false)
 		T.eq(lockedKnob.props.Selectable, false)
-		lockedTrack.props.Ref(fakeTrack)
+		lockedTrack.props.Bind(fakeTrack)
 		lockedTrack.props["@InputBegan"]({ Position = Vector2.new(150, 20) }, false)
 		lockedKnob.props["@InputBegan"]({ Position = Vector2.new(150, 20) }, false)
 		lockedKnob.props["@InputChanged"]({ Position = Vector2.new(150, 20) })

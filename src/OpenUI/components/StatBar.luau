@@ -168,7 +168,7 @@ local function component(props: any, ctx: any): any
 		Active = false,
 		ClipsDescendants = true,
 		ZIndex = 3,
-		Ref = function(inst: any)
+		Bind = function(inst: any)
 			meta.instance = inst
 		end,
 	}, {

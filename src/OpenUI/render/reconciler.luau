@@ -86,7 +86,7 @@ end
 
 local function setProp(self: Reconciler, node: Mounted, name: string, value: any, old: any)
 	local inst = node.instance :: any
-	if name == "Key" or name == "Ref" or name == "Enter" then
+	if name == "Key" or name == "Ref" or name == "Bind" or name == "Enter" then
 		return
 	end
 	local event = string.match(name, "^@(.+)$")
@@ -209,7 +209,12 @@ local function renderElement(
 	scope: { [string]: any }
 )
 	local v = node.vnode
-	local rendered = self.env.renderElement(v.el, node.state :: any, scope)
+	-- An element's scope (a Form's formName, a container's contentWidth) applies to the
+	-- element itself and everything below it.
+	local childScope = if v.scope
+		then setmetatable(table.clone(v.scope), { __index = scope }) :: any
+		else scope
+	local rendered = self.env.renderElement(v.el, node.state :: any, childScope)
 	if rendered == nil then
 		if node.child then
 			unmount(self, node.child)
@@ -217,9 +222,6 @@ local function renderElement(
 		end
 		return
 	end
-	local childScope = if v.scope
-		then setmetatable(table.clone(v.scope), { __index = scope }) :: any
-		else scope
 	if
 		node.child
 		and sameType(node.child.vnode, rendered)
@@ -254,6 +256,9 @@ function mount(
 		if v.props and v.props.Ref then
 			(v.props.Ref :: any)(inst)
 		end
+		if v.props and v.props.Bind then
+			(v.props.Bind :: any)(inst)
+		end
 		playEnter(self, node)
 	else
 		node.state = {}
@@ -280,6 +285,10 @@ function update(
 		end
 		applyProps(self, node, props, old.props or {})
 		reconcileChildren(self, node, v.children or {}, inst, scope)
+		-- Each render builds new closures; Bind hands the live instance to this render's.
+		if props.Bind then
+			(props.Bind :: any)(inst)
+		end
 	else
 		renderElement(self, node, parent, order, scope)
 	end
