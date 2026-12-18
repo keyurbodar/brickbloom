@@ -1,0 +1,57 @@
+{
+  "name": "BrickbloomBlacksmithDemo",
+  "tree": {
+    "$className": "DataModel",
+    "HttpService": {
+      "$className": "HttpService",
+      "$properties": {
+        "HttpEnabled": true
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": true,
+          "Color": [0.29, 0.33, 0.27],
+          "Material": "Grass",
+          "Size": [512, 20, 512],
+          "TopSurface": "Smooth"
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Duration": 0,
+          "Neutral": true,
+          "Size": [8, 1, 8],
+          "TopSurface": "Smooth"
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "OpenUI": {
+        "$path": "src/OpenUI"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Blacksmith": {
+        "$path": "examples/blacksmith/server"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Blacksmith": {
+          "$path": "examples/blacksmith/client"
+        }
+      }
+    }
+  }
+}
