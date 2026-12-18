@@ -1,3 +1,4 @@
+import { toModelMessage } from "./stored-message";
 import { DurableObject } from "cloudflare:workers";
 import type { RateLimiter } from "./rate-limiter";
 import { SYSTEM_PROMPT } from "./system-prompt.generated";
@@ -6,6 +7,7 @@ import {
   validateGame,
   type GameInfo,
 } from "./game-prompt";
+import { validateLocale } from "./locale";
 
 export interface Env {
   ANSWER_SESSION: DurableObjectNamespace<AnswerSession>;
@@ -222,9 +224,13 @@ export class AnswerSession extends DurableObject<Env> {
     }
     this.ensureSchema();
 
-    let payload: { messages?: unknown; game?: unknown };
+    let payload: { messages?: unknown; game?: unknown; locale?: unknown };
     try {
-      payload = (await request.json()) as { messages?: unknown; game?: unknown };
+      payload = (await request.json()) as {
+        messages?: unknown;
+        game?: unknown;
+        locale?: unknown;
+      };
     } catch {
       return Response.json({ error: "invalid json" }, { status: 400 });
     }
@@ -267,6 +273,15 @@ export class AnswerSession extends DurableObject<Env> {
     }
     const game: GameInfo | undefined = gameValidation.game;
 
+    const localeValidation = validateLocale(payload.locale);
+    if (!localeValidation.ok) {
+      return Response.json(
+        { error: localeValidation.error },
+        { status: localeValidation.status },
+      );
+    }
+    const locale: string | undefined = localeValidation.locale;
+
     if (this.getMeta("status")) {
       return Response.json({ ok: true, alreadyStarted: true });
     }
@@ -274,13 +289,14 @@ export class AnswerSession extends DurableObject<Env> {
     this.setMeta("status", "running");
     this.setMeta("messages", JSON.stringify(messages));
     if (game) this.setMeta("game", JSON.stringify(game));
+    if (locale) this.setMeta("locale", locale);
     this.setMeta("session_id", crypto.randomUUID());
     await this.ctx.storage.setAlarm(Date.now() + CREATION_CLEANUP_MS);
 
     // Generation runs inside the DO, independently of any client connection.
     // waitUntil keeps the DO alive until the promise settles (or 15 minutes).
     this.ctx.waitUntil(
-      this.run(messages as ChatMessage[], game).catch(async (error: unknown) => {
+      this.run(messages as ChatMessage[], game, locale).catch(async (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         console.error("[answer] unexpected generation failure", message);
         await this.finishError(message);
@@ -293,6 +309,7 @@ export class AnswerSession extends DurableObject<Env> {
   private async run(
     messages: ChatMessage[],
     game: GameInfo | undefined,
+    locale: string | undefined,
   ): Promise<void> {
     const apiKey = this.env.LLM_API_KEY;
     if (!apiKey) {
@@ -304,10 +321,10 @@ export class AnswerSession extends DurableObject<Env> {
     const endpoint = `${baseUrl}/chat/completions`;
     const models = parseModels(this.env.LLM_MODELS);
     const sessionId = this.getMeta("session_id") || crypto.randomUUID();
-    const systemPrompt = assembleSystemPrompt(SYSTEM_PROMPT, game);
+    const systemPrompt = assembleSystemPrompt(SYSTEM_PROMPT, game, locale);
     const chatMessages: ChatMessage[] = [
       { role: "system", content: systemPrompt },
-      ...messages,
+      ...messages.map(toModelMessage),
     ];
     const failures: string[] = [];
 

@@ -11,7 +11,14 @@ import { mergeGameActions } from "./game-actions.mjs";
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
-const langCore = require(resolve(here, "../openui/packages/lang-core/dist/index.cjs"));
+// The published package (installed with the relay) first, so CI needs no reference clone.
+const langCore = (() => {
+  try {
+    return createRequire(resolve(here, "../relay/package.json"))("@openuidev/lang-core");
+  } catch {
+    return require(resolve(here, "../openui/packages/lang-core/dist/index.cjs"));
+  }
+})();
 const { createParser } = langCore;
 
 // The examples are written for the blacksmith demo, so its actions are merged by default.

@@ -30,6 +30,9 @@ local Json = require("../lang/json")
 local Filter = require("./filter")
 local task = require("../lang/task")
 local Actions = require("./actions")
+local Locale = require("./locale")
+local Js = require("../lang/js")
+local MessageFormat = require("../lang/message")
 
 -- Secret objects cannot be concatenated; they carry their own prefix API.
 local SECRET_TYPE = "Secret"
@@ -48,6 +51,11 @@ local ACTION_COOLDOWN = 0.25
 local ACTION_LIMIT = 20
 local ACTION_WINDOW = 10
 local GAME_NAME_LIMIT = 80
+-- Actions may only reference this many of a player's most recent answers.
+local MAX_OWNED_ANSWERS = 20
+-- The relay rejects messages over 4000 characters; a follow-up turn drops its form state and
+-- context (keeping the message) rather than exceed this.
+local FOLLOWUP_LIMIT = 3500
 local GAME_ACTIONS_LIMIT = 3000
 local GAME_CATALOG_LIMIT = 4000
 local GAME_CONTEXT_LIMIT = 2000
@@ -466,6 +474,8 @@ function Server._playerState(self: any, player: any): any
 			lastActionAt = nil :: number?,
 			active = false,
 			activeId = nil :: string?,
+			-- Answer ids this player was given (newest last); actions must name one of them.
+			answerIds = {} :: { string },
 		}
 		self._players[player] = state
 	end
@@ -623,6 +633,8 @@ function Server._postAnswer(self: any, player: any, messages: { Message }): (str
 	if game ~= nil then
 		bodyTable.game = game
 	end
+	-- The player's Roblox language, so the answer is written in it.
+	bodyTable.locale = Locale.forPlayer(player)
 	local body = Json.encode(bodyTable)
 	local response, requestErr = self:_request("POST", "/v1/answers", body, "application/json")
 	if response == nil then
@@ -658,8 +670,23 @@ function Server._submit(self: any, player: any, messages: { Message }): (string?
 		return nil, err
 	end
 	state.activeId = id
+	table.insert(state.answerIds, id)
+	while #state.answerIds > MAX_OWNED_ANSWERS do
+		table.remove(state.answerIds, 1)
+	end
 	self:_startDelivery(player, state, id)
 	return id, nil
+end
+
+function Server._ownsAnswer(self: any, player: any, id: any): boolean
+	if type(id) ~= "string" then
+		return false
+	end
+	local state = self._players[player]
+	if state == nil then
+		return false
+	end
+	return table.find(state.answerIds, id) ~= nil
 end
 
 -- Asks the relay a question for `player` and starts streaming the answer.
@@ -969,11 +996,30 @@ function Server.onAction(self: any, name: string, handler: ActionHandler)
 	self._actions[name] = handler
 end
 
-function Server._startFollowup(self: any, player: any, message: string): (string?, string?)
+-- The user turn for a follow-up, in the spec's reference stored form (prompt.md 6.3):
+--   ]]>openui:content\n<message>\n]]>openui:context\n["User clicked: <message>", <formState>, <context?>]
+-- The relay turns it into the model's "<message>\ncontext and form values = <json>".
+local function followupTurn(message: string, formState: any, context: any): string
+	local parts: { any } = { "User clicked: " .. message }
+	local hasForm = type(formState) == "table" and next(formState) ~= nil
+	if hasForm or context ~= nil then
+		table.insert(parts, if hasForm then formState else Js.object({}))
+	end
+	if context ~= nil then
+		table.insert(parts, context)
+	end
+	local ok, built = pcall(MessageFormat.buildMessage, { content = message, context = Js.array(parts) })
+	if ok and type(built) == "string" and #built <= FOLLOWUP_LIMIT then
+		return built
+	end
+	return message
+end
+
+function Server._startFollowup(self: any, player: any, message: string, turn: string?): (string?, string?)
 	if message == "" then
 		return nil, "continue_conversation message must not be empty"
 	end
-	return self:_submit(player, { { role = "user", content = message } })
+	return self:_submit(player, { { role = "user", content = turn or message } })
 end
 
 function Server._sendActionResult(
@@ -1024,6 +1070,11 @@ function Server._onAction(self: any, player: any, payload: any)
 	end
 
 	local actionType = event.type
+	-- Only the player an answer was streamed to may act on it.
+	if not self:_ownsAnswer(player, payload.id) then
+		self:_log("[OpenUI] ignored action for an answer this player does not own:", tostring(actionType))
+		return
+	end
 	if actionType == "continue_conversation" then
 		local message = event.humanFriendlyMessage
 		if (type(message) ~= "string" or message == "") and type(event.params) == "table" then
@@ -1036,7 +1087,9 @@ function Server._onAction(self: any, player: any, payload: any)
 			self:_log("[OpenUI] ignored continue_conversation without a message")
 			return
 		end
-		local id, err = self:_startFollowup(player, message)
+		local params = if type(event.params) == "table" then event.params else {}
+		local turn = followupTurn(message, event.formState, params.context)
+		local id, err = self:_startFollowup(player, message, turn)
 		if id == nil then
 			self:_log("[OpenUI] continue_conversation failed:", err)
 		end

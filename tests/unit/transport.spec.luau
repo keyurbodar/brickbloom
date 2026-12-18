@@ -224,6 +224,13 @@ local function completeLinesWithin(text: string, limit: number): string
 	return table.concat(kept, "\n")
 end
 
+-- Action tests that are not about ownership act on answer ids they never asked for.
+local function trustAnswerIds(server: any)
+	server._ownsAnswer = function()
+		return true
+	end
+end
+
 return function(it)
 	it("studio streams via SSE, batches deltas in order, and completes through Client", function()
 		local serverRemotes, clientRemotes, sent = newRemotes()
@@ -523,6 +530,7 @@ return function(it)
 				table.insert(logs, table.concat(parts, " "))
 			end,
 		})
+		trustAnswerIds(server)
 		local calls: { any } = {}
 		server:onAction("approveOrder", function(handlerPlayer: any, params: any)
 			table.insert(calls, { player = handlerPlayer, params = params })
@@ -622,7 +630,10 @@ return function(it)
 		T.eq(posted[2], {
 			{ role = "user", content = "first question" },
 			{ role = "assistant", content = 'root = Text("first")' },
-			{ role = "user", content = "follow up" },
+			{
+				role = "user",
+				content = ']]>openui:content\nfollow up\n]]>openui:context\n["User clicked: follow up",{},{"orderId":42}]',
+			},
 		})
 
 		client:destroy()
@@ -882,6 +893,7 @@ return function(it)
 			end,
 			logger = function() end,
 		})
+		trustAnswerIds(server)
 		server:onAction("Buy", function(handlerPlayer: any, params: any): any
 			table.insert(calls, { player = handlerPlayer, params = params })
 			if params.itemId == "emberblade" then
@@ -948,6 +960,7 @@ return function(it)
 			actions = sampleActions(),
 			logger = function() end,
 		})
+		trustAnswerIds(server)
 		server:onAction("Buy", function(_player: any, _params: any)
 			calls += 1
 		end)
@@ -1012,6 +1025,7 @@ return function(it)
 			end,
 			logger = function() end,
 		})
+		trustAnswerIds(server)
 		server:onAction("Buy", function(_handlerPlayer: any, _params: any)
 			calls += 1
 		end)
@@ -1069,6 +1083,7 @@ return function(it)
 			end,
 			logger = function() end,
 		})
+		trustAnswerIds(server)
 		server:onAction("Buy", function(_handlerPlayer: any, _params: any)
 			calls += 1
 		end)
@@ -1127,6 +1142,7 @@ return function(it)
 				table.insert(logs, table.concat(parts, " "))
 			end,
 		})
+		trustAnswerIds(server)
 		server:onAction("Buy", function(_player: any, _params: any)
 			error("secret database password leaked")
 		end)
@@ -1359,6 +1375,42 @@ return function(it)
 		T.eq(game.context, completeLinesWithin(contextFull, 2000))
 		T.eq(#game.context, 2000, "context should fill the limit exactly at a line boundary")
 		T.ok(#game.context < #contextFull, "context should be truncated")
+		server:destroy()
+	end)
+
+	it("sends the asking player's language and omits an unusable one", function()
+		local serverRemotes, _, sent = newRemotes()
+		local posted: { any } = {}
+		local http = newFakeHttp(function(options, _index)
+			if options.Method == "POST" then
+				local body = Json.decode(options.Body)
+				table.insert(posted, body)
+				return jsonResponse(200, { id = "ans-locale-" .. tostring(#posted) })
+			end
+			return jsonResponse(200, { chunks = {}, done = true })
+		end)
+		local server = Server.new({
+			textFilter = false,
+			relayUrl = "https://relay.test",
+			secret = "test-secret",
+			remotes = serverRemotes,
+			http = http,
+			runService = {
+				IsStudio = function()
+					return false
+				end,
+			},
+			pollInterval = 0.005,
+			batchInterval = 0.005,
+			logger = function() end,
+		})
+		server:ask({ UserId = 21, LocaleId = "pt-BR" }, "oi")
+		server:ask({ UserId = 22, LocaleId = "not a locale!" }, "hi")
+		waitUntil(function()
+			return doneCount(sent, "ans-locale-1") == 1 and doneCount(sent, "ans-locale-2") == 1
+		end, 2, "locale answers")
+		T.eq(posted[1].locale, "pt-br")
+		T.eq(posted[2].locale, nil)
 		server:destroy()
 	end)
 

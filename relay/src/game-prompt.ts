@@ -1,3 +1,5 @@
+import { buildLocaleLine } from "./locale";
+
 export interface GameInfo {
   name?: string;
   actions?: string;
@@ -120,13 +122,19 @@ export function buildGameSection(game: GameInfo | undefined): string {
 }
 
 /**
- * Appends the per-game section to the static generated system prompt.
- * The static prompt itself is never mutated or regenerated.
+ * Appends the per-game section (and optional locale line) to the static
+ * generated system prompt. The static prompt itself is never mutated or
+ * regenerated.
  */
 export function assembleSystemPrompt(
   basePrompt: string,
   game: GameInfo | undefined,
+  locale?: string,
 ): string {
+  const parts = [basePrompt];
   const section = buildGameSection(game);
-  return section ? `${basePrompt}\n\n${section}` : basePrompt;
+  if (section) parts.push(section);
+  const localeLine = buildLocaleLine(locale);
+  if (localeLine) parts.push(localeLine);
+  return parts.join("\n\n");
 }

@@ -7,6 +7,7 @@ import {
 } from "./answer-session";
 import { RateLimiter } from "./rate-limiter";
 import { validateGame, type GameInfo } from "./game-prompt";
+import { validateLocale } from "./locale";
 
 export { AnswerSession, RateLimiter };
 
@@ -73,6 +74,7 @@ app.post("/v1/answers", async (c) => {
     playerId?: unknown;
     serverId?: unknown;
     game?: unknown;
+    locale?: unknown;
   };
   try {
     const raw = (await c.req.json()) as unknown;
@@ -84,6 +86,7 @@ app.post("/v1/answers", async (c) => {
       playerId?: unknown;
       serverId?: unknown;
       game?: unknown;
+      locale?: unknown;
     };
   } catch {
     return c.json({ error: "invalid json" }, 400);
@@ -125,6 +128,12 @@ app.post("/v1/answers", async (c) => {
   }
   const game: GameInfo | undefined = gameValidation.game;
 
+  const localeValidation = validateLocale(payload.locale);
+  if (!localeValidation.ok) {
+    return c.json({ error: localeValidation.error }, localeValidation.status);
+  }
+  const locale: string | undefined = localeValidation.locale;
+
   const { playerId, serverId } = payload;
   if (
     playerId !== undefined &&
@@ -163,7 +172,7 @@ app.post("/v1/answers", async (c) => {
   const startResponse = await stub.fetch("https://answer-session/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, game }),
+    body: JSON.stringify({ messages, game, locale }),
   });
   if (!startResponse.ok) {
     return c.json({ error: "failed to start answer" }, 502);
