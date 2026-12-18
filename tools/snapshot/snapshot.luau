@@ -524,9 +524,7 @@ local EXCLUDED_COMPONENT_MODULES: { [string]: boolean } = {
 }
 
 local function isValidLibrary(library: any): boolean
-	return type(library) == "table"
-		and library.components ~= nil
-		and type(library.toJSONSchema) == "function"
+	return type(library) == "table" and library.components ~= nil and type(library.toJSONSchema) == "function"
 end
 
 local function buildLibraryFromModules(): any
@@ -550,7 +548,10 @@ local function buildLibraryFromModules(): any
 			error("failed to load component module " .. base .. ": " .. tostring(mod), 0)
 		end
 		if type(mod) ~= "table" or type(mod.component) ~= "function" then
-			error("component module " .. base .. " does not return { name, description, props, component }", 0)
+			error(
+				"component module " .. base .. " does not return { name, description, props, component }",
+				0
+			)
 		end
 		table.insert(
 			defs,
@@ -596,7 +597,11 @@ local function loadRealLibrary(): any
 		if okCreate and isValidLibrary(library) then
 			return library
 		end
-		print("[snapshot] warning: Components.create failed (" .. tostring(library) .. "); trying Components.library")
+		print(
+			"[snapshot] warning: Components.create failed ("
+				.. tostring(library)
+				.. "); trying Components.library"
+		)
 	end
 	if isValidLibrary(Components.library) then
 		print("[snapshot] note: using Components.library without game actions")
@@ -617,11 +622,7 @@ local function installFontMetricsHook()
 		return
 	end
 	local okDecode, decoded = pcall(serde.decode, "json", fs.readFile(metricsPath))
-	if
-		not okDecode
-		or type(decoded) ~= "table"
-		or type(decoded.fonts) ~= "table"
-	then
+	if not okDecode or type(decoded) ~= "table" or type(decoded.fonts) ~= "table" then
 		print("[snapshot] warning: could not parse font-metrics.json; using default text width formula")
 		return
 	end
@@ -659,14 +660,15 @@ local function installFontMetricsHook()
 		return string.lower(base) .. "|" .. tostring(weightNumber(if okWeight then weight else nil))
 	end
 
-	local fallback = fonts["_fallback"] or {
-		upper = 0.57,
-		lower = 0.48,
-		digits = 0.5,
-		space = 0.2,
-		other = 0.44,
-		emoji = 1.1,
-	}
+	local fallback = fonts["_fallback"]
+		or {
+			upper = 0.57,
+			lower = 0.48,
+			digits = 0.5,
+			space = 0.2,
+			other = 0.44,
+			emoji = 1.1,
+		}
 	local resolved: { [string]: any } = {}
 	local function metricsFor(font: any): any
 		local key = fontKey(font)
@@ -752,7 +754,15 @@ local function main()
 		local requirePath = resolveRequirePath(opts.library)
 		local okLib, loaded = pcall(require, requirePath)
 		if not okLib then
-			error("failed to load library " .. tostring(opts.library) .. " (" .. requirePath .. "): " .. tostring(loaded), 0)
+			error(
+				"failed to load library "
+					.. tostring(opts.library)
+					.. " ("
+					.. requirePath
+					.. "): "
+					.. tostring(loaded),
+				0
+			)
 		end
 		if not isValidLibrary(loaded) then
 			error(
@@ -883,7 +893,9 @@ local function main()
 			onError = function(errors: any)
 				if type(errors) == "table" then
 					for _, err in ipairs(errors) do
-						local message = if type(err) == "table" and err.message ~= nil then tostring(err.message) else tostring(err)
+						local message = if type(err) == "table" and err.message ~= nil
+							then tostring(err.message)
+							else tostring(err)
 						table.insert(streamErrors, message)
 						table.insert(finalErrors, message)
 					end
@@ -949,7 +961,12 @@ local function main()
 	takeSnapshot(snapshotRoot, opts.viewport, fileFor("final.json"))
 
 	if #streamErrors > 0 then
-		print(string.format("[snapshot] %d stream error(s) reported; final render errors are expected to clear", #streamErrors))
+		print(
+			string.format(
+				"[snapshot] %d stream error(s) reported; final render errors are expected to clear",
+				#streamErrors
+			)
+		)
 	end
 	if #finalErrors > 0 then
 		print(string.format("[snapshot] %d final render error(s):", #finalErrors))
@@ -957,7 +974,13 @@ local function main()
 			print("[snapshot] error: " .. message)
 		end
 	end
-	print(string.format("[snapshot] wrote %s/final.json%s", outDir, if frameCount then string.format(" and %d frame(s)", frameCount) else ""))
+	print(
+		string.format(
+			"[snapshot] wrote %s/final.json%s",
+			outDir,
+			if frameCount then string.format(" and %d frame(s)", frameCount) else ""
+		)
+	)
 	session:destroy()
 	if panelHost ~= nil then
 		panelHost:destroy()

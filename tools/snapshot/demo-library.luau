@@ -285,7 +285,10 @@ local itemTileDef = Library.defineComponent({
 		{ "price", { type = "number" } },
 		{
 			"currency",
-			Js.ordered({ type = "string", enum = Js.array({ "coins", "gems", "robux" }) }, { "type", "enum" }),
+			Js.ordered(
+				{ type = "string", enum = Js.array({ "coins", "gems", "robux" }) },
+				{ "type", "enum" }
+			),
 		},
 		{ "rarity", Js.ordered({ type = "string", enum = Js.array(RARITIES) }, { "type", "enum" }) },
 		{ "icon", { type = "string" } },
