@@ -9,6 +9,9 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { mergeGameActions } from "../../library/game-actions.mjs";
+import { assembleSystemPrompt } from "./game-prompt.mjs";
+import { validateLocale } from "./locale.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const OPENUI = path.join(ROOT, "openui");
@@ -35,6 +38,8 @@ function parseArgs(argv) {
   let model = "hy4-flash";
   let limit = null;
   let only = null;
+  let game = null;
+  let locale = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--model" || arg.startsWith("--model=")) {
@@ -48,9 +53,13 @@ function parseArgs(argv) {
         .split(",")
         .map((x) => Number.parseInt(x.trim(), 10))
         .filter((x) => Number.isFinite(x));
+    } else if (arg === "--game" || arg.startsWith("--game=")) {
+      game = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : argv[++i];
+    } else if (arg === "--locale" || arg.startsWith("--locale=")) {
+      locale = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : argv[++i];
     }
   }
-  return { model, limit, only };
+  return { model, limit, only, game, locale };
 }
 
 // ─── Secrets ──────────────────────────────────────────────────────────────────
@@ -104,12 +113,60 @@ const schema = spec.schema ?? spec;
 const { buildSystemPrompt, loadPromptOptions } = await import(
   path.join(ROOT, "library/build-prompt.mjs")
 );
-const SYSTEM_PROMPT = buildSystemPrompt({
+const STATIC_SYSTEM_PROMPT = buildSystemPrompt({
   spec,
   promptOptions: loadPromptOptions(),
   examplesNote:
     "Examples use the blacksmith demo's actions; use only the actions listed under 'This game'.",
 });
+const DEFAULT_GAME_FILE = path.join(ROOT, "tools/eval/game.blacksmith.json");
+
+function loadGameConfig(gameArg) {
+  if (gameArg && gameArg.toLowerCase() === "none") {
+    return {
+      enabled: false,
+      gameFile: null,
+      game: undefined,
+      gameActions: undefined,
+      declaredActionNames: new Set(),
+      catalogIds: new Set(),
+    };
+  }
+  const gameFile = gameArg
+    ? path.resolve(process.cwd(), gameArg)
+    : DEFAULT_GAME_FILE;
+  if (!fs.existsSync(gameFile)) {
+    throw new Error(`Game file not found: ${gameFile}`);
+  }
+  const game = JSON.parse(fs.readFileSync(gameFile, "utf8"));
+  const base = path.basename(gameFile);
+  const match = base.match(/^game\.([A-Za-z0-9_-]+)\.json$/i);
+  const actionsFile = match
+    ? path.join(ROOT, "library/games", `${match[1]}.actions.json`)
+    : null;
+  if (!actionsFile || !fs.existsSync(actionsFile)) {
+    throw new Error(
+      `No action declarations found for game file ${gameFile} (expected library/games/<name>.actions.json)`,
+    );
+  }
+  const gameActions = JSON.parse(fs.readFileSync(actionsFile, "utf8"));
+  const declaredActionNames = new Set(Object.keys(gameActions.actions ?? {}));
+  const catalogIds = new Set();
+  for (const rawLine of String(game.catalog ?? "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const id = line.split("|")[0].trim();
+    if (id) catalogIds.add(id);
+  }
+  return {
+    enabled: true,
+    gameFile,
+    game,
+    gameActions,
+    declaredActionNames,
+    catalogIds,
+  };
+}
 const PROMPTS = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/eval/prompts.json"), "utf8"));
 const KNOWN_COMPONENTS = new Set(Object.keys(spec.components ?? {}));
 
@@ -235,9 +292,217 @@ function makeStatementScanner() {
   };
 }
 
+// ─── Answer analysis ────────────────────────────────────────────────────────
+
+const BUILTIN_FUNCTIONS = new Set([
+  "Each",
+  "Count",
+  "First",
+  "Last",
+  "Sum",
+  "Avg",
+  "Min",
+  "Max",
+  "Sort",
+  "Filter",
+  "Round",
+  "Abs",
+  "Floor",
+  "Ceil",
+]);
+const BUILTIN_ACTIONS = new Set([
+  "ToAssistant",
+  "OpenUrl",
+  "Set",
+  "Reset",
+  "CopyToClipboard",
+]);
+const INPUT_COMPONENTS = new Set(["Input", "Select", "Toggle", "Slider", "Stepper"]);
+const OPEN_TOKENS = new Set([1, 3, 5]);
+const CLOSE_TOKENS = new Set([2, 4, 6]);
+
+function tokenizeActionCalls(text) {
+  let tokens;
+  try {
+    tokens = L.tokenize(text);
+  } catch {
+    return [];
+  }
+  const calls = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (!tok || tok.t !== 35 || typeof tok.v !== "string") continue;
+    const name = tok.v;
+    const args = [];
+    if (tokens[i + 1] && tokens[i + 1].t === 1) {
+      let depth = 0;
+      let cur = null;
+      for (let k = i + 1; k < tokens.length; k++) {
+        const t = tokens[k];
+        if (t.t === 1 && depth === 0) {
+          depth = 1;
+          cur = [];
+          continue;
+        }
+        if (depth === 0) break;
+        if (OPEN_TOKENS.has(t.t)) {
+          depth++;
+          continue;
+        }
+        if (CLOSE_TOKENS.has(t.t)) {
+          depth--;
+          if (depth === 0) {
+            if (cur && cur.length) args.push(cur);
+            break;
+          }
+          continue;
+        }
+        if (depth === 1 && t.t === 7) {
+          if (cur && cur.length) args.push(cur);
+          cur = [];
+          continue;
+        }
+        if (cur) cur.push(t);
+      }
+    }
+    const argStrings = args.map((arg) =>
+      arg
+        .filter((t) => t.t === 14 && typeof t.v === "string")
+        .map((t) => t.v)
+        .join(" "),
+    );
+    const firstStringArg = args[0]
+      ? args[0].find((t) => t.t === 14 && typeof t.v === "string")?.v
+      : undefined;
+    calls.push({ name, argStrings, firstStringArg });
+  }
+  return calls;
+}
+
+function analyzeForms(ast) {
+  let formsCount = 0;
+  let formsWithUnboundInputs = 0;
+  let formInputsCount = 0;
+  const unboundInputs = [];
+
+  const collectInputs = (node, out) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) collectInputs(item, out);
+      return;
+    }
+    if (node.type === "element" && INPUT_COMPONENTS.has(node.typeName)) {
+      out.push(node);
+    }
+    for (const value of Object.values(node)) collectInputs(value, out);
+  };
+
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    if (node.type === "element" && node.typeName === "Form") {
+      formsCount++;
+      const inputs = [];
+      collectInputs(node.props, inputs);
+      let unbound = 0;
+      for (const input of inputs) {
+        formInputsCount++;
+        const value = input.props?.value;
+        const bound =
+          value &&
+          typeof value === "object" &&
+          (value.k === "StateRef" ||
+            (typeof value.n === "string" && value.n.startsWith("$")));
+        if (!bound) {
+          unbound++;
+          unboundInputs.push(
+            `${input.typeName}(${input.props?.name ?? "?"})`,
+          );
+        }
+      }
+      if (unbound > 0) formsWithUnboundInputs++;
+      return;
+    }
+    for (const value of Object.values(node)) walk(value);
+  };
+
+  walk(ast);
+  return {
+    formsCount,
+    formsWithUnboundInputs,
+    formInputsCount,
+    unboundInputs,
+  };
+}
+
+function analyzeAnswer(text, ast, declaredActions, catalogIds) {
+  const calls = tokenizeActionCalls(text);
+  const declaredUsed = new Set();
+  const undeclaredUsed = new Set();
+  let actionCallsDeclared = 0;
+  let actionCallsUndeclared = 0;
+  const toAssistantGameEffect = [];
+  const catalogIdsUsed = new Set();
+  const catalogIdsInvented = new Set();
+
+  for (const call of calls) {
+    if (call.name === "ToAssistant") {
+      const message = call.argStrings[0] ?? "";
+      if (/(buy|equip|accept)/i.test(message)) {
+        toAssistantGameEffect.push(message);
+      }
+      continue;
+    }
+    if (BUILTIN_ACTIONS.has(call.name) || BUILTIN_FUNCTIONS.has(call.name)) {
+      continue;
+    }
+    if (declaredActions.has(call.name)) {
+      declaredUsed.add(call.name);
+      actionCallsDeclared++;
+    } else {
+      undeclaredUsed.add(call.name);
+      actionCallsUndeclared++;
+    }
+    if (call.name === "Buy" || call.name === "Equip") {
+      if (call.firstStringArg !== undefined) {
+        if (catalogIds.has(call.firstStringArg)) {
+          catalogIdsUsed.add(call.firstStringArg);
+        } else {
+          catalogIdsInvented.add(call.firstStringArg);
+        }
+      }
+    }
+  }
+
+  const forms = analyzeForms(ast);
+  return {
+    actionsDeclaredUsed: [...declaredUsed],
+    actionsUndeclaredUsed: [...undeclaredUsed],
+    actionCallsDeclared,
+    actionCallsUndeclared,
+    toAssistantGameEffect,
+    catalogIdsUsed: [...catalogIdsUsed],
+    catalogIdsInvented: [...catalogIdsInvented],
+    ...forms,
+  };
+}
+
 // ─── One request ──────────────────────────────────────────────────────────────
 
-async function runPrompt({ index, prompt, model, apiKey }) {
+async function runPrompt({
+  index,
+  prompt,
+  model,
+  apiKey,
+  systemPrompt,
+  parserSchema,
+  parserRoot,
+  declaredActionNames,
+  catalogIds,
+}) {
   const base = {
     index,
     prompt,
@@ -256,6 +521,17 @@ async function runPrompt({ index, prompt, model, apiKey }) {
     unknownComponentCount: 0,
     unresolvedReferences: [],
     unresolvedReferenceCount: 0,
+    actionsDeclaredUsed: [],
+    actionsUndeclaredUsed: [],
+    actionCallsDeclared: 0,
+    actionCallsUndeclared: 0,
+    toAssistantGameEffect: [],
+    catalogIdsUsed: [],
+    catalogIdsInvented: [],
+    formsCount: 0,
+    formsWithUnboundInputs: 0,
+    formInputsCount: 0,
+    unboundInputs: [],
     streaming: null,
   };
 
@@ -295,7 +571,7 @@ async function runPrompt({ index, prompt, model, apiKey }) {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: systemPrompt },
             { role: "user", content: prompt },
           ],
           stream: true,
@@ -337,7 +613,7 @@ async function runPrompt({ index, prompt, model, apiKey }) {
       let chunkCount = 0;
       let sawAny = false;
 
-      const streamParser = L.createStreamingParser(schema, spec.root);
+      const streamParser = L.createStreamingParser(parserSchema, parserRoot);
       streamParseException = null;
       const scanner = makeStatementScanner();
 
@@ -488,7 +764,7 @@ async function runPrompt({ index, prompt, model, apiKey }) {
   let batch = null;
   let batchException = null;
   try {
-    const parser = L.createParser(schema, spec.root);
+    const parser = L.createParser(parserSchema, parserRoot);
     batch = parser.parse(text);
   } catch (e) {
     batchException = redact(e instanceof Error ? e.message : String(e), apiKey);
@@ -542,9 +818,17 @@ async function runPrompt({ index, prompt, model, apiKey }) {
     parseException: streamParseException,
   };
 
+  const analysis = analyzeAnswer(
+    text,
+    batch?.root ?? null,
+    declaredActionNames,
+    catalogIds,
+  );
+
   return {
     ...base,
     _rawText: text,
+    ...analysis,
     ok: !batchException && !final.emptyStream,
     error: final.emptyStream
       ? "stream ended before any text token"
@@ -604,6 +888,7 @@ function buildMarkdown(summary) {
   lines.push("");
   lines.push(`Ran at: ${summary.ranAt}`);
   lines.push(`Endpoint: \`${summary.endpoint}\``);
+  lines.push(`Game: ${summary.selection?.game ?? "none"}`);
   lines.push(`Prompts: ${rows.length} (requests failed: ${errCount})`);
   lines.push("");
   lines.push(
@@ -625,6 +910,16 @@ function buildMarkdown(summary) {
     }
     if (r.unknownComponentNames?.length) notes.push(`bad:${r.unknownComponentNames.join("+")}`);
     if (r.unresolvedReferences?.length) notes.push(`unres:${r.unresolvedReferences.join("+")}`);
+    if (r.actionsUndeclaredUsed?.length) {
+      notes.push(`undeclared:${r.actionsUndeclaredUsed.join("+")}`);
+    }
+    if (r.catalogIdsInvented?.length) {
+      notes.push(`invented:${r.catalogIdsInvented.join("+")}`);
+    }
+    if (r.toAssistantGameEffect?.length) notes.push("toAssistant-game-effect");
+    if (r.formsWithUnboundInputs > 0) {
+      notes.push(`unboundInputs:${r.unboundInputs.join("+")}`);
+    }
     if (r.streaming && !r.streaming.matchesBatch) notes.push("stream!=batch");
     const noteText = notes.join("; ").replace(/\|/g, "\\|").slice(0, 160);
     lines.push(
@@ -669,6 +964,79 @@ function buildMarkdown(summary) {
   lines.push(
     `- Streaming/batch mismatches: ${rows.filter((r) => r.streaming && !r.streaming.matchesBatch).length}`,
   );
+  const collect = (field) => {
+    const counts = {};
+    let total = 0;
+    for (const r of rows) {
+      for (const name of r[field] ?? []) {
+        counts[name] = (counts[name] ?? 0) + 1;
+        total++;
+      }
+    }
+    return { counts, total };
+  };
+  const fmtCounts = (counts) =>
+    Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} (${v})`)
+      .join(", ");
+  const declaredActions = collect("actionsDeclaredUsed");
+  const undeclaredActions = collect("actionsUndeclaredUsed");
+  const catalogUsed = collect("catalogIdsUsed");
+  const catalogInvented = collect("catalogIdsInvented");
+  const answersWithDeclared = rows.filter((r) => (r.actionCallsDeclared ?? 0) > 0).length;
+  const answersWithUndeclared = rows.filter((r) => (r.actionCallsUndeclared ?? 0) > 0).length;
+  const totalDeclared = rows.reduce((sum, r) => sum + (r.actionCallsDeclared ?? 0), 0);
+  const totalUndeclared = rows.reduce((sum, r) => sum + (r.actionCallsUndeclared ?? 0), 0);
+  lines.push(
+    `- Answers using declared game actions: ${answersWithDeclared}/${rows.length} (${totalDeclared} calls${
+      declaredActions.total ? `; ${fmtCounts(declaredActions.counts)}` : ""
+    })`,
+  );
+  lines.push(
+    `- Answers using undeclared actions: ${answersWithUndeclared}/${rows.length} (${totalUndeclared} calls${
+      undeclaredActions.total ? `; ${fmtCounts(undeclaredActions.counts)}` : ""
+    })`,
+  );
+  lines.push(
+    `- Answers using ToAssistant for game effects: ${
+      rows.filter((r) => (r.toAssistantGameEffect?.length ?? 0) > 0).length
+    }/${rows.length}`,
+  );
+  const answersWithForms = rows.filter((r) => (r.formsCount ?? 0) > 0).length;
+  const answersWithUnboundForms = rows.filter(
+    (r) => (r.formsWithUnboundInputs ?? 0) > 0,
+  ).length;
+  const totalForms = rows.reduce((sum, r) => sum + (r.formsCount ?? 0), 0);
+  const totalUnboundForms = rows.reduce(
+    (sum, r) => sum + (r.formsWithUnboundInputs ?? 0),
+    0,
+  );
+  const totalFormInputs = rows.reduce((sum, r) => sum + (r.formInputsCount ?? 0), 0);
+  const totalUnboundInputs = rows.reduce(
+    (sum, r) => sum + (r.unboundInputs?.length ?? 0),
+    0,
+  );
+  lines.push(
+    `- Answers with forms: ${answersWithForms}/${rows.length} (${totalForms} forms, ${totalFormInputs} inputs)`,
+  );
+  lines.push(
+    `- Answers with forms whose inputs lack $ bindings: ${answersWithUnboundForms}/${rows.length} (${totalUnboundForms} forms, ${totalUnboundInputs} unbound inputs)`,
+  );
+  lines.push(
+    `- Answers using catalog ids: ${
+      rows.filter((r) => (r.catalogIdsUsed?.length ?? 0) > 0).length
+    }/${rows.length} (${catalogUsed.total} calls${
+      catalogUsed.total ? `; ${fmtCounts(catalogUsed.counts)}` : ""
+    })`,
+  );
+  lines.push(
+    `- Answers using invented catalog ids: ${
+      rows.filter((r) => (r.catalogIdsInvented?.length ?? 0) > 0).length
+    }/${rows.length} (${catalogInvented.total} calls${
+      catalogInvented.total ? `; ${fmtCounts(catalogInvented.counts)}` : ""
+    })`,
+  );
   lines.push("");
   return lines.join("\n");
 }
@@ -696,6 +1064,16 @@ async function main() {
     return;
   }
 
+  let locale;
+  if (args.locale !== null) {
+    const localeValidation = validateLocale(args.locale);
+    if (!localeValidation.ok) {
+      console.error(localeValidation.error);
+      return;
+    }
+    locale = localeValidation.locale;
+  }
+
   let indices = PROMPTS.map((_, i) => i + 1);
   if (args.only && args.only.length > 0) {
     indices = indices.filter((i) => args.only.includes(i));
@@ -710,11 +1088,28 @@ async function main() {
   const outDir = path.join(ROOT, "build/eval", args.model);
   fs.mkdirSync(outDir, { recursive: true });
 
+  const gameConfig = loadGameConfig(args.game);
+  const activeSpec = gameConfig.gameActions
+    ? mergeGameActions(spec, gameConfig.gameActions)
+    : spec;
+  const parserSchema = activeSpec.schema ?? activeSpec;
+  const parserRoot = activeSpec.root;
+  const systemPrompt = assembleSystemPrompt(
+    STATIC_SYSTEM_PROMPT,
+    gameConfig.game,
+    locale,
+  );
+
   const tasks = indices.map((index) => ({
     index,
     prompt: PROMPTS[index - 1],
     model: args.model,
     apiKey,
+    systemPrompt,
+    parserSchema,
+    parserRoot,
+    declaredActionNames: gameConfig.declaredActionNames,
+    catalogIds: gameConfig.catalogIds,
   }));
   const results = new Array(tasks.length);
   let next = 0;
@@ -769,6 +1164,10 @@ async function main() {
       indices,
       limit: args.limit,
       only: args.only,
+      game: gameConfig.enabled
+        ? path.relative(ROOT, gameConfig.gameFile)
+        : "none",
+      locale: locale ?? null,
     },
     rows,
     unknownComponentFrequency,
