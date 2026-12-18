@@ -99,8 +99,16 @@ local DEVICES = {
 
 local captured: { [any]: any } = {}
 local remotes = {
-	Stream = { FireClient = function(_, player, payload) table.insert(captured[player], { t = os.clock(), p = payload }) end },
-	Action = { OnServerEvent = { Connect = function() return { Disconnect = function() end } end } },
+	Stream = {
+		FireClient = function(_, player, payload)
+			table.insert(captured[player], { t = os.clock(), p = payload })
+		end,
+	},
+	Action = { OnServerEvent = {
+		Connect = function()
+			return { Disconnect = function() end }
+		end,
+	} },
 }
 local server = OpenUI.Server.new({
 	relayUrl = SS:GetAttribute("brickbloom_relay_url"),
@@ -112,7 +120,9 @@ local server = OpenUI.Server.new({
 	game = {
 		name = "Brickbloom Blacksmith",
 		catalog = OpenUI.Assets.new(CATALOG),
-		context = function() return "Level 3 apprentice, 120 coins. Quests: " .. QUESTS[1].name .. ", " .. QUESTS[2].name end,
+		context = function()
+			return "Level 3 apprentice, 120 coins. Quests: " .. QUESTS[1].name .. ", " .. QUESTS[2].name
+		end,
 	},
 })
 
@@ -126,21 +136,48 @@ local function textIssues(root: Instance)
 			local ok, b = pcall(function()
 				local p = Instance.new("GetTextBoundsParams")
 				p.Text = if d.RichText then d.ContentText else d.Text
-				p.Size = d.TextSize; p.Font = d.FontFace; p.Width = if d.TextWrapped then math.max(w, 1) else 100000
+				p.Size = d.TextSize
+				p.Font = d.FontFace
+				p.Width = if d.TextWrapped then math.max(w, 1) else 100000
 				return TS:GetTextBoundsAsync(p)
 			end)
 			local pad = 0
 			local up = d:FindFirstChildOfClass("UIPadding")
-			if up then pad = up.PaddingLeft.Offset + up.PaddingRight.Offset end
+			if up then
+				pad = up.PaddingLeft.Offset + up.PaddingRight.Offset
+			end
 			if ok then
 				local clippedX = not d.TextWrapped and b.X > w - pad + 1 and not d.TextScaled
 				local clippedY = d.TextWrapped and b.Y > d.AbsoluteSize.Y + 1 and not d.TextScaled
 				if clippedX or clippedY then
-					table.insert(issues, string.format("%s %q need=%dx%d have=%dx%d size=%d wrap=%s trunc=%s",
-						d.Name, (string.sub(d.ContentText, 1, 40)), b.X, b.Y, w, d.AbsoluteSize.Y, d.TextSize, tostring(d.TextWrapped), d.TextTruncate.Name))
+					table.insert(
+						issues,
+						string.format(
+							"%s %q need=%dx%d have=%dx%d size=%d wrap=%s trunc=%s",
+							d.Name,
+							(string.sub(d.ContentText, 1, 40)),
+							b.X,
+							b.Y,
+							w,
+							d.AbsoluteSize.Y,
+							d.TextSize,
+							tostring(d.TextWrapped),
+							d.TextTruncate.Name
+						)
+					)
 				end
 				if d.TextWrapped and b.Y > d.TextSize * 2.6 and #d.ContentText < 40 then
-					table.insert(issues, string.format("WRAP3+ %s %q lines~%d width=%d size=%d", d.Name, (string.sub(d.ContentText, 1, 40)), math.round(b.Y / (d.TextSize * 1.2)), w, d.TextSize))
+					table.insert(
+						issues,
+						string.format(
+							"WRAP3+ %s %q lines~%d width=%d size=%d",
+							d.Name,
+							(string.sub(d.ContentText, 1, 40)),
+							math.round(b.Y / (d.TextSize * 1.2)),
+							w,
+							d.TextSize
+						)
+					)
 				end
 			end
 		end
@@ -162,8 +199,13 @@ for i, prompt in PROMPTS do
 	while os.clock() < deadline and not done do
 		task.wait(0.2)
 		for _, e in captured[player] do
-			if e.p.done then done = true end
-			if e.p.error then failed = e.p.error; done = true end
+			if e.p.done then
+				done = true
+			end
+			if e.p.error then
+				failed = e.p.error
+				done = true
+			end
 		end
 	end
 	local text, firstAt, chunks = "", nil, 0
@@ -174,45 +216,115 @@ for i, prompt in PROMPTS do
 			text ..= e.p.text
 		end
 	end
-	print(string.format("== Q%d %q done=%s err=%s ttfb=%.1fs total=%.1fs chunks=%d bytes=%d", i, prompt, tostring(done), tostring(failed),
-		firstAt and (firstAt - t0) or -1, os.clock() - t0, chunks, #text))
+	print(
+		string.format(
+			"== Q%d %q done=%s err=%s ttfb=%.1fs total=%.1fs chunks=%d bytes=%d",
+			i,
+			prompt,
+			tostring(done),
+			tostring(failed),
+			firstAt and (firstAt - t0) or -1,
+			os.clock() - t0,
+			chunks,
+			#text
+		)
+	)
 	print("---- answer ----\n" .. text .. "\n---- end ----")
 
 	for _, dev in DEVICES do
 		local sg = Instance.new("ScreenGui")
-		local part = Instance.new("Part"); part.Anchored = true; part.Parent = workspace
-		local surf = Instance.new("SurfaceGui"); surf.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		surf.CanvasSize = dev.size; surf.Adornee = part; surf.Parent = part
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.Parent = workspace
+		local surf = Instance.new("SurfaceGui")
+		surf.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		surf.CanvasSize = dev.size
+		surf.Adornee = part
+		surf.Parent = part
 		sg:Destroy()
-		local holder = Instance.new("Frame"); holder.Size = UDim2.fromOffset(dev.contentWidth, 10); holder.AutomaticSize = Enum.AutomaticSize.Y
-		holder.BackgroundTransparency = 1; holder.Parent = surf
+		local holder = Instance.new("Frame")
+		holder.Size = UDim2.fromOffset(dev.contentWidth, 10)
+		holder.AutomaticSize = Enum.AutomaticSize.Y
+		holder.BackgroundTransparency = 1
+		holder.Parent = surf
 		local renderErrors = {}
 		local session = OpenUI.Session.new({
-			parent = holder, library = LIBRARY, theme = OpenUI.Themes[THEME],
-			platform = { viewport = dev.size, touch = dev.name == "phone", gamepad = false, contentWidth = dev.contentWidth },
-			callbacks = { onError = function(e) local ok, j = pcall(function() return HS:JSONEncode(e) end); table.insert(renderErrors, if ok then j else tostring(e)) end },
+			parent = holder,
+			library = LIBRARY,
+			theme = OpenUI.Themes[THEME],
+			platform = {
+				viewport = dev.size,
+				touch = dev.name == "phone",
+				gamepad = false,
+				contentWidth = dev.contentWidth,
+			},
+			callbacks = {
+				onError = function(e)
+					local ok, j = pcall(function()
+						return HS:JSONEncode(e)
+					end)
+					table.insert(renderErrors, if ok then j else tostring(e))
+				end,
+			},
 		})
 		-- Replay the stream chunk by chunk so mid-stream renders are exercised too.
 		local acc, midErr = "", 0
 		for _, e in captured[player] do
 			if e.p.text and e.p.text ~= "" then
 				acc ..= e.p.text
-				local ok, er = pcall(function() session:setResponse(acc, true); session:render() end)
-				if not ok then midErr += 1; table.insert(renderErrors, "throw: " .. tostring(er)) end
+				local ok, er = pcall(function()
+					session:setResponse(acc, true)
+					session:render()
+				end)
+				if not ok then
+					midErr += 1
+					table.insert(renderErrors, "throw: " .. tostring(er))
+				end
 			end
 		end
-		pcall(function() session:setResponse(acc, false); session:finish(); session:render() end)
+		pcall(function()
+			session:setResponse(acc, false)
+			session:finish()
+			session:render()
+		end)
 		task.wait(0.5)
 		local issues = textIssues(holder)
 		for _, d in holder:GetDescendants() do
 			if d:IsA("TextLabel") and string.upper(d.ContentText) == "COMMON" then
-				print(string.format("    badge %q abs=%dx%d bounds=%dx%d fits=%s parentAbs=%dx%d", d.ContentText, d.AbsoluteSize.X, d.AbsoluteSize.Y, d.TextBounds.X, d.TextBounds.Y, tostring(d.TextFits), d.Parent.AbsoluteSize.X, d.Parent.AbsoluteSize.Y))
+				print(
+					string.format(
+						"    badge %q abs=%dx%d bounds=%dx%d fits=%s parentAbs=%dx%d",
+						d.ContentText,
+						d.AbsoluteSize.X,
+						d.AbsoluteSize.Y,
+						d.TextBounds.X,
+						d.TextBounds.Y,
+						tostring(d.TextFits),
+						d.Parent.AbsoluteSize.X,
+						d.Parent.AbsoluteSize.Y
+					)
+				)
 			end
 		end
-		print(string.format("  [%s] content=%dx%d descendants=%d renderErrors=%d textIssues=%d", dev.name, holder.AbsoluteSize.X, holder.AbsoluteSize.Y, #holder:GetDescendants(), #renderErrors, #issues))
-		for k = 1, math.min(#renderErrors, 5) do print("    err:", string.sub(renderErrors[k], 1, 200)) end
-		for k = 1, math.min(#issues, 25) do print("    text:", issues[k]) end
-		session:destroy(); part:Destroy()
+		print(
+			string.format(
+				"  [%s] content=%dx%d descendants=%d renderErrors=%d textIssues=%d",
+				dev.name,
+				holder.AbsoluteSize.X,
+				holder.AbsoluteSize.Y,
+				#holder:GetDescendants(),
+				#renderErrors,
+				#issues
+			)
+		)
+		for k = 1, math.min(#renderErrors, 5) do
+			print("    err:", string.sub(renderErrors[k], 1, 200))
+		end
+		for k = 1, math.min(#issues, 25) do
+			print("    text:", issues[k])
+		end
+		session:destroy()
+		part:Destroy()
 	end
 end
 return { ok = true }
