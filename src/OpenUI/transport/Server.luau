@@ -1,0 +1,865 @@
+--!strict
+-- Server-side transport: talks to the Brickbloom relay and streams answers to players.
+--
+--   local Server = require("../transport/Server")
+--   local server = Server.new({
+--       relayUrl = "https://relay.example",
+--       secret = "shared-secret",
+--       filter = function(player, text) return text end, -- optional
+--   })
+--   server:onAction("approveOrder", function(player, params) ... end)
+--   local answerId = server:ask(player, { { role = "user", content = "Show my orders" } })
+--
+-- The game server is the only place allowed to make HTTP requests. It POSTs the
+-- conversation to the relay, then delivers the generated text:
+--   * Studio + HttpService:CreateWebStreamClient -> SSE (`/stream`)
+--   * live servers -> polling (`/poll?after=<seq>`) every 0.15s, backing off to 1s on 429/5xx.
+-- A shared budget of 450 requests/minute across all answers is enforced server-wide.
+-- Streamed payloads are fired on `ReplicatedStorage.OpenUI.Stream`:
+--   Stream:FireClient(player, { id, text = <new text since last fire>, done, error })
+--
+-- `filter(player, text)` is applied to the final answer text before the done payload is sent.
+-- It is currently a string-level hook; structured/filtering-aware streaming is planned.
+-- Because already-sent deltas cannot be rewritten on the client, when a filter rewrites a
+-- prefix that has already been streamed, the filter is applied to the remaining suffix.
+
+local Json = require("../lang/json")
+local task = require("../lang/task")
+
+-- Secret objects cannot be concatenated; they carry their own prefix API.
+local function bearer(secret: any): any
+	if typeof(secret) == "Secret" then
+		return secret:AddPrefix("Bearer ")
+	end
+	return "Bearer " .. secret
+end
+
+local Server = {}
+Server.__index = Server
+
+export type Message = { role: string, content: string }
+export type ActionEvent = {
+	type: string,
+	params: { [string]: any }?,
+	humanFriendlyMessage: string?,
+	formState: { [string]: any }?,
+	formName: string?,
+}
+export type StreamPayload = {
+	id: string,
+	text: string,
+	done: boolean,
+	error: string?,
+}
+export type Remotes = { Stream: any, Action: any }
+export type Filter = (player: any, text: string) -> string
+export type ActionHandler = (player: any, params: { [string]: any }) -> any
+export type Options = {
+	relayUrl: string,
+	secret: any, -- string, or a Secret from HttpService:GetSecret
+	remotes: Remotes?,
+	filter: Filter?,
+	http: any?,
+	runService: any?,
+	replicatedStorage: any?,
+	pollInterval: number?,
+	backoffInterval: number?,
+	batchInterval: number?,
+	budget: number?,
+	budgetWindow: number?,
+	rateLimit: number?,
+	rateWindow: number?,
+	maxHistory: number?,
+	clock: (() -> number)?,
+	logger: ((...any) -> ())?,
+}
+
+local function defaultWarn(...)
+	local env = getfenv() :: any
+	local warnFn = env.warn :: ((...any) -> any)?
+	if warnFn ~= nil then
+		warnFn(...)
+	else
+		print(...)
+	end
+end
+
+local function getService(name: string): any
+	local env = getfenv() :: any
+	local g: any = env.game
+	if g == nil then
+		g = (_G :: any).game
+	end
+	return g:GetService(name)
+end
+
+local function newInstance(className: string): any
+	local env = getfenv() :: any
+	local class: any = env.Instance
+	if class == nil then
+		class = (_G :: any).Instance
+	end
+	return class.new(className)
+end
+
+local function statusOf(response: any): number
+	if type(response) ~= "table" then
+		return 0
+	end
+	local status = tonumber(response.StatusCode)
+	if status ~= nil then
+		return status
+	end
+	return if response.Success == true then 200 else 0
+end
+
+local function jsonDecode(value: any): (any, string?)
+	if type(value) ~= "string" then
+		if type(value) == "table" then
+			return value, nil
+		end
+		return nil, "response body is not a string"
+	end
+	local ok, decoded = pcall(Json.decode, value)
+	if not ok then
+		return nil, tostring(decoded)
+	end
+	return decoded, nil
+end
+
+local function responseDetail(response: any): string
+	if type(response) ~= "table" then
+		return ""
+	end
+	local body = response.Body
+	if type(body) ~= "string" or body == "" then
+		return ""
+	end
+	if #body > 200 then
+		body = string.sub(body, 1, 200) .. "..."
+	end
+	return " " .. body
+end
+
+local function normalizeMessages(messages: any): ({ Message }, string?)
+	if type(messages) == "string" then
+		if messages == "" then
+			return {}, "message must not be empty"
+		end
+		return { { role = "user", content = messages } }, nil
+	end
+	if type(messages) ~= "table" then
+		return {}, "messages must be a string or an array of {role, content}"
+	end
+	local singleRole: any = messages.role
+	local singleContent: any = messages.content
+	if type(singleRole) == "string" and type(singleContent) == "string" then
+		return { { role = singleRole, content = singleContent } }, nil
+	end
+	local list: { Message } = {}
+	for _, item in ipairs(messages) do
+		local itemAny: any = item
+		local role: any = itemAny.role
+		local content: any = itemAny.content
+		if type(item) ~= "table" or type(role) ~= "string" or type(content) ~= "string" then
+			return {}, "messages must contain {role, content} strings"
+		end
+		table.insert(list, { role = role, content = content })
+	end
+	if #list == 0 then
+		return {}, "messages must not be empty"
+	end
+	return list, nil
+end
+
+local function inferSseEvent(data: any): (string?, any)
+	if type(data) ~= "table" then
+		return nil, nil
+	end
+	if type(data.event) == "string" then
+		return data.event, data.data
+	end
+	if data.seq ~= nil or data.text ~= nil then
+		if data.done == true then
+			return "done", data
+		end
+		return "delta", data
+	end
+	if data.error ~= nil then
+		return "error", data
+	end
+	if data.message ~= nil and data.model == nil then
+		return "error", data
+	end
+	if data.done == true or data.model ~= nil or next(data) == nil then
+		return "done", data
+	end
+	return "done", data
+end
+
+-- Parses either a full SSE event block ("event: delta\ndata: {...}") or the bare data
+-- payload that WebStreamClient.MessageReceived delivers for SSE events.
+local function parseSseMessage(message: any): (string?, any)
+	if type(message) == "table" then
+		return inferSseEvent(message)
+	end
+	if type(message) ~= "string" then
+		return nil, nil
+	end
+	local trimmed = string.match(message, "^%s*(.-)%s*$") or message
+	if trimmed == "" then
+		return nil, nil
+	end
+	if trimmed == "[DONE]" then
+		return "done", {}
+	end
+
+	local normalized = string.gsub(message, "\r\n", "\n")
+	normalized = string.gsub(normalized, "\r", "\n")
+	local firstLine = string.match(normalized, "^([^\n]*)") or normalized
+	local looksLikeBlock = string.sub(firstLine, 1, 6) == "event:"
+		or string.sub(firstLine, 1, 5) == "data:"
+		or string.find(normalized, "\nevent:", 1, true) ~= nil
+		or string.find(normalized, "\ndata:", 1, true) ~= nil
+
+	if looksLikeBlock then
+		local eventName = "message"
+		local dataLines: { string } = {}
+		local sawField = false
+		for line in string.gmatch(normalized .. "\n", "(.-)\n") do
+			if string.sub(line, 1, 6) == "event:" then
+				eventName = string.match(line, "^event:%s*(.-)%s*$") or "message"
+				sawField = true
+			elseif string.sub(line, 1, 5) == "data:" then
+				local value = string.sub(line, 6)
+				if string.sub(value, 1, 1) == " " then
+					value = string.sub(value, 2)
+				end
+				table.insert(dataLines, value)
+				sawField = true
+			end
+		end
+		if sawField then
+			local raw = table.concat(dataLines, "\n")
+			if raw == "[DONE]" then
+				return "done", {}
+			end
+			local decoded, err = jsonDecode(raw)
+			if err == nil then
+				if eventName == "message" then
+					return inferSseEvent(decoded)
+				end
+				return eventName, decoded
+			end
+			if eventName ~= "message" then
+				return eventName, raw
+			end
+			return nil, nil
+		end
+	end
+
+	local decoded, err = jsonDecode(trimmed)
+	if err == nil then
+		return inferSseEvent(decoded)
+	end
+	return nil, nil
+end
+
+local function ensureRemotes(replicatedStorage: any): Remotes
+	local folder = replicatedStorage:FindFirstChild("OpenUI")
+	if folder == nil then
+		folder = newInstance("Folder")
+		folder.Name = "OpenUI"
+		folder.Parent = replicatedStorage
+	end
+	local function ensureEvent(name: string): any
+		local existing = folder:FindFirstChild(name)
+		if existing ~= nil then
+			return existing
+		end
+		local remote = newInstance("RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		return remote
+	end
+	return { Stream = ensureEvent("Stream"), Action = ensureEvent("Action") }
+end
+
+function Server.new(options: Options): any
+	assert(type(options) == "table", "Server.new requires an options table")
+	assert(type(options.relayUrl) == "string" and options.relayUrl ~= "", "Server.new requires relayUrl")
+	assert(
+		type(options.secret) == "string" or typeof(options.secret) == "Secret",
+		"Server.new requires secret (string or HttpService:GetSecret)"
+	)
+
+	local self = setmetatable({}, Server) :: any
+	self.relayUrl = (string.gsub(options.relayUrl, "/+$", ""))
+	self.secret = options.secret
+	self.pollInterval = options.pollInterval or 0.15
+	self.backoffInterval = options.backoffInterval or 1
+	self.batchInterval = options.batchInterval or 0.1
+	self.budget = options.budget or 450
+	self.budgetWindow = options.budgetWindow or 60
+	self.rateLimit = options.rateLimit or 10
+	self.rateWindow = options.rateWindow or 60
+	self.maxHistory = options.maxHistory or 10
+	self.filter = options.filter or function(_player: any, text: string): string
+		return text
+	end
+	self.logger = options.logger or defaultWarn
+	self.clock = options.clock or os.clock
+
+	if options.http ~= nil then
+		self.http = options.http
+	else
+		self.http = getService("HttpService")
+	end
+	if options.runService ~= nil then
+		self.runService = options.runService
+	elseif options.http ~= nil then
+		self.runService = {
+			IsStudio = function()
+				return false
+			end,
+		}
+	else
+		self.runService = getService("RunService")
+	end
+	if options.remotes ~= nil then
+		self.remotes = options.remotes
+	else
+		local replicatedStorage = options.replicatedStorage
+		if replicatedStorage == nil then
+			replicatedStorage = getService("ReplicatedStorage")
+		end
+		self.remotes = ensureRemotes(replicatedStorage)
+	end
+
+	self._players = {} :: { [any]: any }
+	self._actions = {} :: { [string]: ActionHandler }
+	self._jobs = {} :: { [string]: any }
+	self._budgetTimes = {} :: { number }
+	self._connections = {} :: { any }
+
+	self._actionConnection = self.remotes.Action.OnServerEvent:Connect(function(player: any, payload: any)
+		self:_onAction(player, payload)
+	end)
+
+	return self
+end
+
+function Server._log(self: any, ...: any)
+	local ok, err = pcall(self.logger, ...)
+	if not ok then
+		defaultWarn("[OpenUI] logger failed:", err)
+	end
+end
+
+function Server._playerState(self: any, player: any): any
+	local state = self._players[player]
+	if state == nil then
+		state = {
+			history = {} :: { Message },
+			questions = {} :: { number },
+			active = false,
+			activeId = nil :: string?,
+		}
+		self._players[player] = state
+	end
+	return state
+end
+
+function Server._pruneQuestions(self: any, state: any, now: number)
+	local questions = state.questions
+	local cutoff = now - self.rateWindow
+	local kept: { number } = {}
+	for _, timestamp in ipairs(questions) do
+		if timestamp > cutoff then
+			table.insert(kept, timestamp)
+		end
+	end
+	state.questions = kept
+end
+
+function Server._appendHistory(self: any, state: any, messages: { Message })
+	for _, message in ipairs(messages) do
+		table.insert(state.history, { role = message.role, content = message.content })
+	end
+	while #state.history > self.maxHistory do
+		table.remove(state.history, 1)
+	end
+end
+
+function Server._acquireBudget(self: any)
+	while true do
+		local now = self.clock()
+		local times = self._budgetTimes
+		while #times > 0 and now - times[1] >= self.budgetWindow do
+			table.remove(times, 1)
+		end
+		if #times < self.budget then
+			table.insert(times, now)
+			return
+		end
+		local waitFor = self.budgetWindow - (now - times[1]) + 0.001
+		if waitFor < 0 then
+			waitFor = 0
+		end
+		if waitFor > 0 then
+			task.wait(waitFor)
+		end
+	end
+end
+
+function Server._request(
+	self: any,
+	method: string,
+	path: string,
+	body: string?,
+	accept: string?
+): (any, string?)
+	local headers: { [string]: string } = {
+		Authorization = bearer(self.secret),
+		Accept = accept or "application/json",
+	}
+	if body ~= nil then
+		headers["Content-Type"] = "application/json"
+	end
+	local request: any = {
+		Url = self.relayUrl .. path,
+		Method = method,
+		Headers = headers,
+	}
+	if body ~= nil then
+		request.Body = body
+	end
+
+	self:_acquireBudget()
+	local ok, response = pcall(function()
+		return self.http:RequestAsync(request)
+	end)
+	if not ok then
+		return nil, tostring(response)
+	end
+	if type(response) ~= "table" then
+		return nil, "HttpService returned an invalid response"
+	end
+	return response, nil
+end
+
+function Server._postAnswer(self: any, messages: { Message }): (string?, string?)
+	local snapshot: { Message } = {}
+	for i, message in ipairs(messages) do
+		snapshot[i] = { role = message.role, content = message.content }
+	end
+	local body = Json.encode({ messages = snapshot })
+	local response, requestErr = self:_request("POST", "/v1/answers", body, "application/json")
+	if response == nil then
+		return nil, "relay request failed: " .. tostring(requestErr)
+	end
+	local status = statusOf(response)
+	if status < 200 or status >= 300 then
+		return nil, string.format("relay POST failed: HTTP %d%s", status, responseDetail(response))
+	end
+	local decoded, decodeErr = jsonDecode(response.Body)
+	if decodeErr ~= nil or type(decoded) ~= "table" or type(decoded.id) ~= "string" or decoded.id == "" then
+		return nil, "relay POST returned no answer id" .. (if decodeErr then ": " .. decodeErr else "")
+	end
+	return decoded.id, nil
+end
+
+function Server._submit(self: any, player: any, messages: { Message }): (string?, string?)
+	local state = self:_playerState(player)
+	if state.active then
+		return nil, "player already has an active answer"
+	end
+	local now = self.clock()
+	self:_pruneQuestions(state, now)
+	if #state.questions >= self.rateLimit then
+		return nil, "question rate limit exceeded"
+	end
+	state.active = true
+	table.insert(state.questions, now)
+	self:_appendHistory(state, messages)
+	local id, err = self:_postAnswer(state.history)
+	if id == nil then
+		state.active = false
+		return nil, err
+	end
+	state.activeId = id
+	self:_startDelivery(player, state, id)
+	return id, nil
+end
+
+-- Asks the relay a question for `player` and starts streaming the answer.
+-- `messages` may be a user string, a single {role, content} message, or an array of messages.
+-- Returns the answer id, or nil and an error string when rate-limited/active or the POST fails.
+function Server.ask(self: any, player: any, messages: any): (string?, string?)
+	local normalized, err = normalizeMessages(messages)
+	if err ~= nil then
+		return nil, err
+	end
+	return self:_submit(player, normalized)
+end
+
+function Server._startDelivery(self: any, player: any, state: any, id: string)
+	local job = {
+		id = id,
+		player = player,
+		state = state,
+		rawText = "",
+		sentLen = 0,
+		flushScheduled = false,
+		completed = false,
+		streamClient = nil :: any,
+	}
+	self._jobs[id] = job
+
+	local studio = false
+	local ok = pcall(function()
+		studio = self.runService:IsStudio() == true
+	end)
+	if not ok then
+		studio = false
+	end
+	local hasStreamClient = self.http.CreateWebStreamClient ~= nil
+	if studio and hasStreamClient then
+		task.spawn(function()
+			self:_deliverSse(job)
+		end)
+	else
+		task.spawn(function()
+			self:_deliverPoll(job)
+		end)
+	end
+end
+
+function Server._fireStream(self: any, player: any, payload: StreamPayload)
+	local ok, err = pcall(function()
+		self.remotes.Stream:FireClient(player, payload)
+	end)
+	if not ok then
+		self:_log("[OpenUI] failed to fire Stream to client:", err)
+	end
+end
+
+function Server._flushDelta(self: any, job: any)
+	if job.completed then
+		return
+	end
+	local delta = string.sub(job.rawText, job.sentLen + 1)
+	if delta == "" then
+		return
+	end
+	job.sentLen = #job.rawText
+	self:_fireStream(job.player, {
+		id = job.id,
+		text = delta,
+		done = false,
+	})
+end
+
+function Server._appendChunk(self: any, job: any, text: string)
+	if job.completed or text == "" then
+		return
+	end
+	job.rawText ..= text
+	if not job.flushScheduled then
+		job.flushScheduled = true
+		task.delay(self.batchInterval, function()
+			job.flushScheduled = false
+			if job.completed then
+				return
+			end
+			self:_flushDelta(job)
+		end)
+	end
+end
+
+function Server._closeStream(self: any, job: any)
+	local client = job.streamClient
+	if client ~= nil then
+		local closeFn = client.Close :: ((any) -> ())?
+		if closeFn ~= nil then
+			pcall(function()
+				closeFn(client)
+			end)
+		end
+	end
+end
+
+function Server._completeJob(self: any, job: any, err: string?)
+	if job.completed then
+		return
+	end
+	job.completed = true
+	job.flushScheduled = false
+	self._jobs[job.id] = nil
+
+	local player = job.player
+	local state = job.state
+	local textPayload = ""
+
+	if err == nil then
+		local rawText = job.rawText
+		local ok, filtered = pcall(self.filter, player, rawText)
+		local finalText: string
+		if ok and type(filtered) == "string" then
+			finalText = filtered
+		else
+			self:_log("[OpenUI] answer filter failed:", filtered)
+			finalText = rawText
+		end
+
+		local sentRaw = string.sub(rawText, 1, job.sentLen)
+		if string.sub(finalText, 1, #sentRaw) == sentRaw then
+			textPayload = string.sub(finalText, #sentRaw + 1)
+		else
+			-- The filter rewrote text that was already streamed; apply it to the unsent tail.
+			local tail = string.sub(rawText, job.sentLen + 1)
+			local tailOk, filteredTail = pcall(self.filter, player, tail)
+			if tailOk and type(filteredTail) == "string" then
+				textPayload = filteredTail
+			else
+				textPayload = tail
+			end
+		end
+		job.sentLen = #rawText
+		if finalText ~= "" then
+			self:_appendHistory(state, { { role = "assistant", content = finalText } })
+		end
+	else
+		textPayload = string.sub(job.rawText, job.sentLen + 1)
+		job.sentLen = #job.rawText
+	end
+
+	state.active = false
+	state.activeId = nil
+	self:_closeStream(job)
+
+	local payload: StreamPayload = {
+		id = job.id,
+		text = textPayload,
+		done = true,
+	}
+	if err ~= nil then
+		payload.error = tostring(err)
+	end
+	self:_fireStream(player, payload)
+end
+
+function Server._deliverSse(self: any, job: any)
+	self:_acquireBudget()
+
+	local env = getfenv() :: any
+	local streamType: any = 0
+	if env.Enum ~= nil and env.Enum.WebStreamClientType ~= nil then
+		streamType = env.Enum.WebStreamClientType.SSE
+	end
+	local requestOptions = {
+		Url = self.relayUrl .. "/v1/answers/" .. job.id .. "/stream",
+		Method = "GET",
+		Headers = {
+			Authorization = bearer(self.secret),
+			Accept = "text/event-stream",
+		},
+	}
+
+	local client: any
+	local ok, createErr = pcall(function()
+		client = self.http:CreateWebStreamClient(streamType, requestOptions)
+	end)
+	if not ok or client == nil then
+		self:_completeJob(job, "stream connection failed: " .. tostring(createErr or "no client"))
+		return
+	end
+	job.streamClient = client
+
+	pcall(function()
+		client.MessageReceived:Connect(function(message: any)
+			if job.completed then
+				return
+			end
+			local eventName, data = parseSseMessage(message)
+			if eventName == "delta" then
+				local text = ""
+				if type(data) == "table" and type(data.text) == "string" then
+					text = data.text
+				end
+				self:_appendChunk(job, text)
+			elseif eventName == "done" then
+				self:_completeJob(job, nil)
+			elseif eventName == "error" then
+				local messageText = "relay stream error"
+				if type(data) == "table" and type(data.message) == "string" then
+					messageText = data.message
+				elseif type(data) == "table" and type(data.error) == "string" then
+					messageText = data.error
+				elseif type(data) == "string" and data ~= "" then
+					messageText = data
+				end
+				self:_completeJob(job, messageText)
+			end
+		end)
+	end)
+	pcall(function()
+		client.Error:Connect(function(status: any, errorMessage: any)
+			if job.completed then
+				return
+			end
+			self:_completeJob(
+				job,
+				string.format("stream error (%s): %s", tostring(status), tostring(errorMessage))
+			)
+		end)
+	end)
+	pcall(function()
+		client.Closed:Connect(function()
+			if job.completed then
+				return
+			end
+			self:_completeJob(job, nil)
+		end)
+	end)
+end
+
+function Server._deliverPoll(self: any, job: any)
+	local after = 0
+	while not job.completed do
+		local path = "/v1/answers/" .. job.id .. "/poll?after=" .. tostring(after)
+		local response, requestErr = self:_request("GET", path, nil, "application/json")
+		if job.completed then
+			return
+		end
+
+		if response == nil then
+			self:_log("[OpenUI] poll request failed:", requestErr)
+			task.wait(self.backoffInterval)
+		else
+			local status = statusOf(response)
+			if status == 200 then
+				local decoded, decodeErr = jsonDecode(response.Body)
+				if decodeErr ~= nil or type(decoded) ~= "table" then
+					self:_completeJob(
+						job,
+						"relay poll returned invalid JSON: " .. tostring(decodeErr or "not an object")
+					)
+					return
+				end
+				local chunks = decoded.chunks
+				if type(chunks) == "table" then
+					local previousAfter = after
+					for _, chunk in ipairs(chunks) do
+						if type(chunk) == "table" then
+							local chunkAny: any = chunk
+							local seq = tonumber(chunkAny.seq)
+							local accept = true
+							if seq ~= nil then
+								accept = seq > previousAfter
+								if seq > after then
+									after = seq
+								end
+							end
+							local chunkText: any = chunkAny.text
+							if accept and type(chunkText) == "string" then
+								self:_appendChunk(job, chunkText)
+							end
+						end
+					end
+				end
+				if type(decoded.error) == "string" and decoded.error ~= "" then
+					self:_completeJob(job, decoded.error)
+					return
+				elseif decoded.done == true then
+					self:_completeJob(job, nil)
+					return
+				end
+				task.wait(self.pollInterval)
+			elseif status == 429 or status >= 500 then
+				task.wait(self.backoffInterval)
+			else
+				self:_completeJob(
+					job,
+					string.format("relay poll failed: HTTP %d%s", status, responseDetail(response))
+				)
+				return
+			end
+		end
+	end
+end
+
+function Server.onAction(self: any, name: string, handler: ActionHandler)
+	assert(type(name) == "string" and name ~= "", "onAction requires an action name")
+	assert(type(handler) == "function", "onAction requires a handler function")
+	self._actions[name] = handler
+end
+
+function Server._startFollowup(self: any, player: any, message: string): (string?, string?)
+	if message == "" then
+		return nil, "continue_conversation message must not be empty"
+	end
+	return self:_submit(player, { { role = "user", content = message } })
+end
+
+function Server._onAction(self: any, player: any, payload: any)
+	if type(payload) ~= "table" then
+		self:_log("[OpenUI] ignored invalid Action payload")
+		return
+	end
+	local event = payload.event
+	if type(event) ~= "table" or type(event.type) ~= "string" then
+		self:_log("[OpenUI] ignored Action payload without event.type")
+		return
+	end
+
+	local actionType = event.type
+	if actionType == "continue_conversation" then
+		local message = event.humanFriendlyMessage
+		if (type(message) ~= "string" or message == "") and type(event.params) == "table" then
+			local fallback = event.params.message
+			if type(fallback) == "string" then
+				message = fallback
+			end
+		end
+		if type(message) ~= "string" or message == "" then
+			self:_log("[OpenUI] ignored continue_conversation without a message")
+			return
+		end
+		local id, err = self:_startFollowup(player, message)
+		if id == nil then
+			self:_log("[OpenUI] continue_conversation failed:", err)
+		end
+		return
+	end
+
+	local handler = self._actions[actionType]
+	if handler == nil then
+		self:_log("[OpenUI] ignored unknown action:", tostring(actionType))
+		return
+	end
+	local params: { [string]: any } = {}
+	if type(event.params) == "table" then
+		params = event.params
+	end
+	local ok, err = pcall(handler, player, params)
+	if not ok then
+		self:_log("[OpenUI] action handler failed", actionType, err)
+	end
+end
+
+function Server.destroy(self: any)
+	if self._actionConnection ~= nil then
+		pcall(function()
+			self._actionConnection:Disconnect()
+		end)
+		self._actionConnection = nil
+	end
+	for _, job in pairs(self._jobs) do
+		job.completed = true
+		self:_closeStream(job)
+	end
+	table.clear(self._jobs)
+end
+
+return Server
