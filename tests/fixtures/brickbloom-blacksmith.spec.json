@@ -1,0 +1,2312 @@
+{
+  "id": "brickbloom",
+  "version": "1.0.0",
+  "root": "Panel",
+  "schema": {
+    "properties": {
+      "Panel": {
+        "$ref": "#/$defs/Panel"
+      },
+      "Stack": {
+        "$ref": "#/$defs/Stack"
+      },
+      "Card": {
+        "$ref": "#/$defs/Card"
+      },
+      "Grid": {
+        "$ref": "#/$defs/Grid"
+      },
+      "Tabs": {
+        "$ref": "#/$defs/Tabs"
+      },
+      "Tab": {
+        "$ref": "#/$defs/Tab"
+      },
+      "Divider": {
+        "$ref": "#/$defs/Divider"
+      },
+      "Text": {
+        "$ref": "#/$defs/Text"
+      },
+      "Title": {
+        "$ref": "#/$defs/Title"
+      },
+      "Tag": {
+        "$ref": "#/$defs/Tag"
+      },
+      "Callout": {
+        "$ref": "#/$defs/Callout"
+      },
+      "Metric": {
+        "$ref": "#/$defs/Metric"
+      },
+      "ItemTile": {
+        "$ref": "#/$defs/ItemTile"
+      },
+      "Shop": {
+        "$ref": "#/$defs/Shop"
+      },
+      "Dialogue": {
+        "$ref": "#/$defs/Dialogue"
+      },
+      "Choice": {
+        "$ref": "#/$defs/Choice"
+      },
+      "Quest": {
+        "$ref": "#/$defs/Quest"
+      },
+      "Objective": {
+        "$ref": "#/$defs/Objective"
+      },
+      "Reward": {
+        "$ref": "#/$defs/Reward"
+      },
+      "StatBar": {
+        "$ref": "#/$defs/StatBar"
+      },
+      "Leaderboard": {
+        "$ref": "#/$defs/Leaderboard"
+      },
+      "Confirm": {
+        "$ref": "#/$defs/Confirm"
+      },
+      "Countdown": {
+        "$ref": "#/$defs/Countdown"
+      },
+      "Button": {
+        "$ref": "#/$defs/Button"
+      },
+      "Buttons": {
+        "$ref": "#/$defs/Buttons"
+      },
+      "Form": {
+        "$ref": "#/$defs/Form"
+      },
+      "Input": {
+        "$ref": "#/$defs/Input"
+      },
+      "Select": {
+        "$ref": "#/$defs/Select"
+      },
+      "SelectItem": {
+        "$ref": "#/$defs/SelectItem"
+      },
+      "Toggle": {
+        "$ref": "#/$defs/Toggle"
+      },
+      "Slider": {
+        "$ref": "#/$defs/Slider"
+      },
+      "Stepper": {
+        "$ref": "#/$defs/Stepper"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Col": {
+        "$ref": "#/$defs/Col"
+      },
+      "BarChart": {
+        "$ref": "#/$defs/BarChart"
+      },
+      "LineChart": {
+        "$ref": "#/$defs/LineChart"
+      },
+      "Series": {
+        "$ref": "#/$defs/Series"
+      },
+      "Progress": {
+        "$ref": "#/$defs/Progress"
+      }
+    },
+    "$defs": {
+      "Panel": {
+        "type": "object",
+        "description": "Root game window with a title bar, optional icon and subtitle, and scrollable content.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Window title shown in the display font."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Stacked panel content; every component in the answer lives inside the one root Panel."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Short secondary line under the title."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Emoji or glyph shown beside the title."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Accent tone for the title bar or frame highlight."
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ]
+      },
+      "Stack": {
+        "type": "object",
+        "description": "Lays out children vertically or horizontally.",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Components to lay out in order."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "row",
+              "column"
+            ],
+            "description": "Stack direction: column (default) or row."
+          }
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "Card": {
+        "type": "object",
+        "description": "Titled inset container that groups related game information.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Card heading."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Components shown inside the card."
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "Grid": {
+        "type": "object",
+        "description": "Tile grid for shops, inventories and rewards; keep to six tiles or fewer on mobile.",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Components to place in grid cells."
+          },
+          "columns": {
+            "type": "number",
+            "description": "Number of tile columns per row (default 2; use 2-3 on phones)."
+          }
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "Tabs": {
+        "type": "object",
+        "description": "Tabbed sections for switching between related game views or categories.",
+        "properties": {
+          "tabs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Tab"
+            },
+            "description": "Tab pages in display order."
+          }
+        },
+        "required": [
+          "tabs"
+        ]
+      },
+      "Tab": {
+        "type": "object",
+        "description": "One labelled page inside Tabs.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Tab button text."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Components shown when this tab is active."
+          }
+        },
+        "required": [
+          "label",
+          "children"
+        ]
+      },
+      "Divider": {
+        "type": "object",
+        "description": "Thin horizontal divider separating groups of content.",
+        "properties": {}
+      },
+      "Text": {
+        "type": "object",
+        "description": "Short run of body copy with light markdown (**bold**, *italic*, lists).",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Short game copy; supports **bold**, *italic* and simple lists."
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "body",
+              "heading"
+            ],
+            "description": "Legacy text role: body or heading (prefer Title for headings)."
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ],
+            "description": "Text size: sm for labels, md for body, lg for emphasis."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Semantic tone for status or rarity colouring."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Title": {
+        "type": "object",
+        "description": "Large display heading for the top of a panel or section, with optional subtitle.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Heading text."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Short supporting line under the heading."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "description": "Small bold badge for statuses, tags or rarity; prefer tone over colour.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Short badge text."
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "green",
+              "red"
+            ],
+            "description": "Legacy colour alias (gray, green, red); prefer tone."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Semantic tone; pass null for color when using this."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Callout": {
+        "type": "object",
+        "description": "Highlighted message box for tips, warnings or important game notices.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Message shown inside the callout."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Semantic tone for the callout style."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional bold title above the callout text."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Metric": {
+        "type": "object",
+        "description": "Compact labelled number for balances, stats and counters.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Short metric label."
+          },
+          "value": {
+            "type": "number",
+            "description": "Numeric value shown large."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Semantic tone for the value or accent."
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "ItemTile": {
+        "type": "object",
+        "description": "Shop or inventory item tile with name, price, rarity colour, icon or image, and buy action.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Item display name."
+          },
+          "price": {
+            "type": "number",
+            "description": "Price in the shop currency; omit if the game did not give a price."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "coins",
+              "gems",
+              "robux"
+            ],
+            "description": "Currency for the price; omit inside a Shop that sets it."
+          },
+          "rarity": {
+            "type": "string",
+            "enum": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Rarity tier that sets the tile border and glow."
+          },
+          "image": {
+            "type": "string",
+            "description": "Roblox image asset id (rbxassetid://...); non-asset values show a placeholder."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Emoji or glyph shown when there is no image."
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Action run when the tile is bought or pressed, usually @ToAssistant."
+          },
+          "owned": {
+            "type": "boolean",
+            "description": "True when the player already owns the item."
+          },
+          "stock": {
+            "type": "number",
+            "description": "Remaining stock count; omit when stock is unlimited."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Shop": {
+        "type": "object",
+        "description": "Shop section that wraps ItemTiles with a title, balance and currency; use for anything sold.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Shop or stall name."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ItemTile"
+            },
+            "description": "ItemTiles for sale in this shop (max 6 per Grid on mobile)."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Player's current balance in the shop currency."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "coins",
+              "gems",
+              "robux"
+            ],
+            "description": "Default currency for the shop and its ItemTiles."
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ]
+      },
+      "Dialogue": {
+        "type": "object",
+        "description": "NPC dialogue box with speaker, spoken line, portrait and reply choices.",
+        "properties": {
+          "speaker": {
+            "type": "string",
+            "description": "NPC name shown as the speaker."
+          },
+          "text": {
+            "type": "string",
+            "description": "What the NPC says; keep it short."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Choice"
+            },
+            "description": "Reply Choice buttons, usually 1-3."
+          },
+          "portrait": {
+            "type": "string",
+            "description": "Optional rbxassetid:// portrait image for the NPC."
+          }
+        },
+        "required": [
+          "speaker",
+          "text",
+          "choices"
+        ]
+      },
+      "Choice": {
+        "type": "object",
+        "description": "One reply button in a Dialogue; action decides what happens next.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Short reply label."
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Action run when the player picks this reply, usually @ToAssistant."
+          }
+        },
+        "required": [
+          "text",
+          "action"
+        ]
+      },
+      "Quest": {
+        "type": "object",
+        "description": "Quest offer or tracker with description, objectives, rewards and an optional accept button.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Quest name."
+          },
+          "description": {
+            "type": "string",
+            "description": "One or two short sentences explaining the quest."
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Objective"
+            },
+            "description": "Quest objectives to complete."
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Reward"
+            },
+            "description": "Rewards granted on completion."
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Optional action for accepting or tracking the quest, usually @ToAssistant."
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "objectives",
+          "rewards"
+        ]
+      },
+      "Objective": {
+        "type": "object",
+        "description": "One quest objective with an optional done flag or numeric progress.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Objective text."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "True when this objective is already complete."
+          },
+          "progress": {
+            "type": "number",
+            "description": "Current progress amount toward goal."
+          },
+          "goal": {
+            "type": "number",
+            "description": "Target amount needed for this objective."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Reward": {
+        "type": "object",
+        "description": "One quest reward shown as icon plus amount and optional label.",
+        "properties": {
+          "icon": {
+            "type": "string",
+            "description": "Emoji or glyph for the reward (e.g. 🪙, ⭐)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Reward quantity."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional reward name such as Coins or XP."
+          }
+        },
+        "required": [
+          "icon",
+          "amount"
+        ]
+      },
+      "StatBar": {
+        "type": "object",
+        "description": "Labelled horizontal stat bar showing value out of max.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Stat name."
+          },
+          "value": {
+            "type": "number",
+            "description": "Current stat value."
+          },
+          "max": {
+            "type": "number",
+            "description": "Maximum stat value."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "primary",
+              "success",
+              "warning",
+              "danger",
+              "info",
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "mythic"
+            ],
+            "description": "Semantic tone for the filled bar."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Optional emoji or glyph shown beside the label."
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "max"
+        ]
+      },
+      "Leaderboard": {
+        "type": "object",
+        "description": "Ranked player leaderboard list.",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rank": {
+                  "type": "number",
+                  "description": "Leaderboard position, 1 is best."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Player name."
+                },
+                "score": {
+                  "type": "number",
+                  "description": "Score or points."
+                },
+                "icon": {
+                  "type": "string",
+                  "description": "Optional emoji or glyph."
+                }
+              },
+              "required": [
+                "rank",
+                "name",
+                "score"
+              ]
+            },
+            "description": "Ranked rows sorted best first."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional leaderboard title."
+          }
+        },
+        "required": [
+          "rows"
+        ]
+      },
+      "Confirm": {
+        "type": "object",
+        "description": "Confirmation dialog with confirm and optional cancel actions.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Confirmation heading."
+          },
+          "text": {
+            "type": "string",
+            "description": "Short question or consequence text."
+          },
+          "confirm": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Action run when the player confirms."
+          },
+          "cancel": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Optional action run when the player cancels."
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "confirm"
+        ]
+      },
+      "Countdown": {
+        "type": "object",
+        "description": "Live countdown timer for events, sales or cooldowns.",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "description": "Seconds remaining; the renderer ticks it down."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional caption above or beside the timer."
+          }
+        },
+        "required": [
+          "seconds"
+        ]
+      },
+      "Button": {
+        "type": "object",
+        "description": "Tall pressable button; primary for main actions, ghost/secondary for minor, danger for destructive actions.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Button text."
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Action run on press, usually @ToAssistant; a button with no action sends its label."
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "secondary",
+              "ghost",
+              "danger"
+            ],
+            "description": "Button style: primary, secondary, ghost or danger."
+          },
+          "share": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OpenUrl"
+              },
+              {
+                "$ref": "#/$defs/CopyToClipboard"
+              }
+            ],
+            "description": "Optional restricted share action: @CopyToClipboard or @OpenUrl."
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "Buttons": {
+        "type": "object",
+        "description": "Horizontal row of buttons for quick actions or choices.",
+        "properties": {
+          "buttons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Button"
+            },
+            "description": "Buttons to show in the row."
+          }
+        },
+        "required": [
+          "buttons"
+        ]
+      },
+      "Form": {
+        "type": "object",
+        "description": "Groups inputs and submit button under a form name; field values travel with actions.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Form name used to scope field values."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/Stack"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Tab"
+                },
+                {
+                  "$ref": "#/$defs/Divider"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Title"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/ItemTile"
+                },
+                {
+                  "$ref": "#/$defs/Shop"
+                },
+                {
+                  "$ref": "#/$defs/Dialogue"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Quest"
+                },
+                {
+                  "$ref": "#/$defs/Objective"
+                },
+                {
+                  "$ref": "#/$defs/Reward"
+                },
+                {
+                  "$ref": "#/$defs/StatBar"
+                },
+                {
+                  "$ref": "#/$defs/Leaderboard"
+                },
+                {
+                  "$ref": "#/$defs/Confirm"
+                },
+                {
+                  "$ref": "#/$defs/Countdown"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Buttons"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Input"
+                },
+                {
+                  "$ref": "#/$defs/Select"
+                },
+                {
+                  "$ref": "#/$defs/SelectItem"
+                },
+                {
+                  "$ref": "#/$defs/Toggle"
+                },
+                {
+                  "$ref": "#/$defs/Slider"
+                },
+                {
+                  "$ref": "#/$defs/Stepper"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Col"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Series"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                }
+              ]
+            },
+            "description": "Inputs, toggles, sliders and submit controls in the form."
+          },
+          "submit": {
+            "$ref": "#/$defs/ActionExpression",
+            "description": "Optional action run on submit, usually @ToAssistant."
+          }
+        },
+        "required": [
+          "name",
+          "children"
+        ]
+      },
+      "Input": {
+        "type": "object",
+        "description": "Single-line text field; bind value to a $variable for two-way binding or use inside Form.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Field name used in form state."
+          },
+          "placeholder": {
+            "type": "string",
+            "description": "Hint text shown when the field is empty."
+          },
+          "value": {
+            "type": "string",
+            "description": "Initial text; pass a $variable to bind it two-way."
+          },
+          "rules": {
+            "type": "object",
+            "description": "Validation rules object: required, email, url, numeric, minLength, maxLength, min, max, pattern."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Select": {
+        "type": "object",
+        "description": "Dropdown picker with SelectItem options; bind value to a $variable for two-way binding.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Field name used in form state."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SelectItem"
+            },
+            "description": "Selectable options."
+          },
+          "value": {
+            "type": "string",
+            "description": "Selected option value; pass a $variable to bind it two-way."
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "SelectItem": {
+        "type": "object",
+        "description": "One option in a Select: machine value plus shown label.",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "Option value stored in the field."
+          },
+          "label": {
+            "type": "string",
+            "description": "Text shown to the player."
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "Toggle": {
+        "type": "object",
+        "description": "Labelled on/off toggle switch; bind value to a $variable for two-way binding.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Field name used in form state."
+          },
+          "label": {
+            "type": "string",
+            "description": "Toggle label."
+          },
+          "value": {
+            "type": "boolean",
+            "description": "On/off state; pass a $variable to bind it two-way."
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ]
+      },
+      "Slider": {
+        "type": "object",
+        "description": "Labelled slider for choosing a number in a range; bind value to a $variable.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Field name used in form state."
+          },
+          "min": {
+            "type": "number",
+            "description": "Minimum slider value."
+          },
+          "max": {
+            "type": "number",
+            "description": "Maximum slider value."
+          },
+          "step": {
+            "type": "number",
+            "description": "Increment between values (default 1)."
+          },
+          "value": {
+            "type": "number",
+            "description": "Current value; pass a $variable to bind it two-way."
+          }
+        },
+        "required": [
+          "name",
+          "min",
+          "max"
+        ]
+      },
+      "Stepper": {
+        "type": "object",
+        "description": "Minus/plus number stepper for small integer choices; bind value to a $variable.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Field name used in form state."
+          },
+          "min": {
+            "type": "number",
+            "description": "Minimum allowed value."
+          },
+          "max": {
+            "type": "number",
+            "description": "Maximum allowed value."
+          },
+          "value": {
+            "type": "number",
+            "description": "Current value; pass a $variable to bind it two-way."
+          }
+        },
+        "required": [
+          "name",
+          "min",
+          "max"
+        ]
+      },
+      "Table": {
+        "type": "object",
+        "description": "Table of columns, optionally filled from row objects via Col keys.",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Col"
+            },
+            "description": "Table columns in display order."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Optional row objects; columns with a key read that field from each row."
+          }
+        },
+        "required": [
+          "columns"
+        ]
+      },
+      "Col": {
+        "type": "object",
+        "description": "One table column: header label, inline cell data, or a row key.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Column header text."
+          },
+          "data": {
+            "type": "array",
+            "description": "Cell values for this column when Table rows are not used."
+          },
+          "key": {
+            "type": "string",
+            "description": "Row object field name used when Table rows are supplied."
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "BarChart": {
+        "type": "object",
+        "description": "Vertical bar chart for comparing values across categories.",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "X-axis category labels."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Series"
+            },
+            "description": "Data series to draw as bars."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional chart title."
+          }
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "LineChart": {
+        "type": "object",
+        "description": "Line chart for showing trends over time or categories.",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "X-axis labels."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Series"
+            },
+            "description": "Data series to draw as lines."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional chart title."
+          }
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "Series": {
+        "type": "object",
+        "description": "One named data series for BarChart or LineChart.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Series legend name."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Numbers aligned with the chart labels."
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "description": "Progress bar with value, max and optional label.",
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "Current progress value."
+          },
+          "max": {
+            "type": "number",
+            "description": "Target value that fills the bar."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional label above the bar."
+          }
+        },
+        "required": [
+          "value",
+          "max"
+        ]
+      },
+      "ActionExpression": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "open_url"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "continue_conversation"
+              },
+              "context": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        ]
+      },
+      "OpenUrl": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "open_url"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "url"
+        ]
+      },
+      "CopyToClipboard": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "CopyToClipboard"
+          },
+          "params": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "params"
+        ]
+      }
+    },
+    "actions": {
+      "CopyToClipboard": {
+        "description": "Copies text to the clipboard",
+        "params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      },
+      "Buy": {
+        "description": "Buy an item from a shop or merchant; pass the item id from the conversation context and optional quantity, default 1.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "itemId"
+          ]
+        }
+      },
+      "Equip": {
+        "description": "Equip an item the player owns; pass the item id from the conversation context.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "itemId"
+          ]
+        }
+      },
+      "AcceptQuest": {
+        "description": "Accept a quest offer; pass the quest id from the conversation context.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "questId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "questId"
+          ]
+        }
+      },
+      "Craft": {
+        "description": "Craft an item using a recipe; pass the recipe id from the conversation context.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "recipeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "recipeId"
+          ]
+        }
+      },
+      "Teleport": {
+        "description": "Teleport the player to a place or event; pass the place id from the conversation context.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "placeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "placeId"
+          ]
+        }
+      },
+      "Trade": {
+        "description": "Accept a trade offer; pass the offer id from the conversation context.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "offerId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "offerId"
+          ]
+        }
+      }
+    }
+  },
+  "components": {
+    "Panel": {
+      "signature": "Panel(title: string, children: any[], subtitle?: string, icon?: string, tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\")",
+      "description": "Root game window with a title bar, optional icon and subtitle, and scrollable content."
+    },
+    "Stack": {
+      "signature": "Stack(children: any[], direction?: \"row\" | \"column\")",
+      "description": "Lays out children vertically or horizontally."
+    },
+    "Card": {
+      "signature": "Card(title: string, children?: any[])",
+      "description": "Titled inset container that groups related game information."
+    },
+    "Grid": {
+      "signature": "Grid(children: any[], columns?: number)",
+      "description": "Tile grid for shops, inventories and rewards; keep to six tiles or fewer on mobile."
+    },
+    "Tabs": {
+      "signature": "Tabs(tabs: Tab[])",
+      "description": "Tabbed sections for switching between related game views or categories."
+    },
+    "Tab": {
+      "signature": "Tab(label: string, children: any[])",
+      "description": "One labelled page inside Tabs."
+    },
+    "Divider": {
+      "signature": "Divider()",
+      "description": "Thin horizontal divider separating groups of content."
+    },
+    "Text": {
+      "signature": "Text(text: string, variant?: \"body\" | \"heading\", size?: \"sm\" | \"md\" | \"lg\", tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\")",
+      "description": "Short run of body copy with light markdown (**bold**, *italic*, lists)."
+    },
+    "Title": {
+      "signature": "Title(text: string, subtitle?: string)",
+      "description": "Large display heading for the top of a panel or section, with optional subtitle."
+    },
+    "Tag": {
+      "signature": "Tag(text: string, color?: \"gray\" | \"green\" | \"red\", tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\")",
+      "description": "Small bold badge for statuses, tags or rarity; prefer tone over colour."
+    },
+    "Callout": {
+      "signature": "Callout(text: string, tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\", title?: string)",
+      "description": "Highlighted message box for tips, warnings or important game notices."
+    },
+    "Metric": {
+      "signature": "Metric(label: string, value: number, tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\")",
+      "description": "Compact labelled number for balances, stats and counters."
+    },
+    "ItemTile": {
+      "signature": "ItemTile(name: string, price?: number, currency?: \"coins\" | \"gems\" | \"robux\", rarity?: \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\", image?: string, icon?: string, action?: ActionExpression, owned?: boolean, stock?: number)",
+      "description": "Shop or inventory item tile with name, price, rarity colour, icon or image, and buy action."
+    },
+    "Shop": {
+      "signature": "Shop(title: string, items: ItemTile[], balance?: number, currency?: \"coins\" | \"gems\" | \"robux\")",
+      "description": "Shop section that wraps ItemTiles with a title, balance and currency; use for anything sold."
+    },
+    "Dialogue": {
+      "signature": "Dialogue(speaker: string, text: string, choices: Choice[], portrait?: string)",
+      "description": "NPC dialogue box with speaker, spoken line, portrait and reply choices."
+    },
+    "Choice": {
+      "signature": "Choice(text: string, action: ActionExpression)",
+      "description": "One reply button in a Dialogue; action decides what happens next."
+    },
+    "Quest": {
+      "signature": "Quest(title: string, description: string, objectives: Objective[], rewards: Reward[], action?: ActionExpression)",
+      "description": "Quest offer or tracker with description, objectives, rewards and an optional accept button."
+    },
+    "Objective": {
+      "signature": "Objective(text: string, done?: boolean, progress?: number, goal?: number)",
+      "description": "One quest objective with an optional done flag or numeric progress."
+    },
+    "Reward": {
+      "signature": "Reward(icon: string, amount: number, label?: string)",
+      "description": "One quest reward shown as icon plus amount and optional label."
+    },
+    "StatBar": {
+      "signature": "StatBar(label: string, value: number, max: number, tone?: \"neutral\" | \"primary\" | \"success\" | \"warning\" | \"danger\" | \"info\" | \"common\" | \"uncommon\" | \"rare\" | \"epic\" | \"legendary\" | \"mythic\", icon?: string)",
+      "description": "Labelled horizontal stat bar showing value out of max."
+    },
+    "Leaderboard": {
+      "signature": "Leaderboard(rows: {rank: number, name: string, score: number, icon?: string}[], title?: string)",
+      "description": "Ranked player leaderboard list."
+    },
+    "Confirm": {
+      "signature": "Confirm(title: string, text: string, confirm: ActionExpression, cancel?: ActionExpression)",
+      "description": "Confirmation dialog with confirm and optional cancel actions."
+    },
+    "Countdown": {
+      "signature": "Countdown(seconds: number, label?: string)",
+      "description": "Live countdown timer for events, sales or cooldowns."
+    },
+    "Button": {
+      "signature": "Button(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"ghost\" | \"danger\", share?: @CopyToClipboard | @OpenUrl)",
+      "description": "Tall pressable button; primary for main actions, ghost/secondary for minor, danger for destructive actions."
+    },
+    "Buttons": {
+      "signature": "Buttons(buttons: Button[])",
+      "description": "Horizontal row of buttons for quick actions or choices."
+    },
+    "Form": {
+      "signature": "Form(name: string, children: any[], submit?: ActionExpression)",
+      "description": "Groups inputs and submit button under a form name; field values travel with actions."
+    },
+    "Input": {
+      "signature": "Input(name: string, placeholder?: string, value?: $binding<string>, rules?: {})",
+      "description": "Single-line text field; bind value to a $variable for two-way binding or use inside Form."
+    },
+    "Select": {
+      "signature": "Select(name: string, items: SelectItem[], value?: $binding<string>)",
+      "description": "Dropdown picker with SelectItem options; bind value to a $variable for two-way binding."
+    },
+    "SelectItem": {
+      "signature": "SelectItem(value: string, label: string)",
+      "description": "One option in a Select: machine value plus shown label."
+    },
+    "Toggle": {
+      "signature": "Toggle(name: string, label: string, value?: $binding<boolean>)",
+      "description": "Labelled on/off toggle switch; bind value to a $variable for two-way binding."
+    },
+    "Slider": {
+      "signature": "Slider(name: string, min: number, max: number, step?: number, value?: $binding<number>)",
+      "description": "Labelled slider for choosing a number in a range; bind value to a $variable."
+    },
+    "Stepper": {
+      "signature": "Stepper(name: string, min: number, max: number, value?: $binding<number>)",
+      "description": "Minus/plus number stepper for small integer choices; bind value to a $variable."
+    },
+    "Table": {
+      "signature": "Table(columns: Col[], rows?: object[])",
+      "description": "Table of columns, optionally filled from row objects via Col keys."
+    },
+    "Col": {
+      "signature": "Col(label: string, data?: any[], key?: string)",
+      "description": "One table column: header label, inline cell data, or a row key."
+    },
+    "BarChart": {
+      "signature": "BarChart(labels: string[], series: Series[], title?: string)",
+      "description": "Vertical bar chart for comparing values across categories."
+    },
+    "LineChart": {
+      "signature": "LineChart(labels: string[], series: Series[], title?: string)",
+      "description": "Line chart for showing trends over time or categories."
+    },
+    "Series": {
+      "signature": "Series(name: string, values: number[])",
+      "description": "One named data series for BarChart or LineChart."
+    },
+    "Progress": {
+      "signature": "Progress(value: number, max: number, label?: string)",
+      "description": "Progress bar with value, max and optional label."
+    }
+  },
+  "componentGroups": [
+    {
+      "name": "Layout",
+      "components": [
+        "Panel",
+        "Stack",
+        "Card",
+        "Grid",
+        "Tabs",
+        "Tab",
+        "Divider"
+      ]
+    },
+    {
+      "name": "Text",
+      "components": [
+        "Text",
+        "Title",
+        "Tag",
+        "Callout",
+        "Metric"
+      ]
+    },
+    {
+      "name": "Game",
+      "components": [
+        "ItemTile",
+        "Shop",
+        "Dialogue",
+        "Choice",
+        "Quest",
+        "Objective",
+        "Reward",
+        "StatBar",
+        "Leaderboard",
+        "Confirm",
+        "Countdown"
+      ]
+    },
+    {
+      "name": "Input",
+      "components": [
+        "Button",
+        "Buttons",
+        "Form",
+        "Input",
+        "Select",
+        "SelectItem",
+        "Toggle",
+        "Slider",
+        "Stepper"
+      ]
+    },
+    {
+      "name": "Data",
+      "components": [
+        "Table",
+        "Col",
+        "BarChart",
+        "LineChart",
+        "Series",
+        "Progress"
+      ]
+    }
+  ],
+  "actions": {
+    "CopyToClipboard": {
+      "signature": "CopyToClipboard(text: string)",
+      "description": "Copies text to the clipboard"
+    },
+    "Buy": {
+      "signature": "Buy(itemId: string, quantity?: number)",
+      "description": "Buy an item from a shop or merchant; pass the item id from the conversation context and optional quantity, default 1."
+    },
+    "Equip": {
+      "signature": "Equip(itemId: string)",
+      "description": "Equip an item the player owns; pass the item id from the conversation context."
+    },
+    "AcceptQuest": {
+      "signature": "AcceptQuest(questId: string)",
+      "description": "Accept a quest offer; pass the quest id from the conversation context."
+    },
+    "Craft": {
+      "signature": "Craft(recipeId: string)",
+      "description": "Craft an item using a recipe; pass the recipe id from the conversation context."
+    },
+    "Teleport": {
+      "signature": "Teleport(placeId: string)",
+      "description": "Teleport the player to a place or event; pass the place id from the conversation context."
+    },
+    "Trade": {
+      "signature": "Trade(offerId: string)",
+      "description": "Accept a trade offer; pass the offer id from the conversation context."
+    }
+  }
+}
