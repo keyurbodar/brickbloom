@@ -448,12 +448,23 @@ function Server._request(
 	return response, nil
 end
 
-function Server._postAnswer(self: any, messages: { Message }): (string?, string?)
+-- The relay rate-limits per player and per game server.
+local function serverId(): string
+	local g: any = (getfenv() :: any).game
+	local jobId = if g ~= nil then g.JobId else nil
+	return if type(jobId) == "string" and jobId ~= "" then jobId else "studio"
+end
+
+function Server._postAnswer(self: any, player: any, messages: { Message }): (string?, string?)
 	local snapshot: { Message } = {}
 	for i, message in ipairs(messages) do
 		snapshot[i] = { role = message.role, content = message.content }
 	end
-	local body = Json.encode({ messages = snapshot })
+	local body = Json.encode({
+		messages = snapshot,
+		playerId = tostring(player.UserId),
+		serverId = serverId(),
+	})
 	local response, requestErr = self:_request("POST", "/v1/answers", body, "application/json")
 	if response == nil then
 		return nil, "relay request failed: " .. tostring(requestErr)
@@ -482,7 +493,7 @@ function Server._submit(self: any, player: any, messages: { Message }): (string?
 	state.active = true
 	table.insert(state.questions, now)
 	self:_appendHistory(state, messages)
-	local id, err = self:_postAnswer(state.history)
+	local id, err = self:_postAnswer(player, state.history)
 	if id == nil then
 		state.active = false
 		return nil, err
