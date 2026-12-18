@@ -25,15 +25,51 @@ and `--timeout 120s`.
 ## How it works
 
 - `bundle.mjs` bundles each spec with its required `src/`/`tests/` modules, a module-system
-  `require` shim, inlined fixture/golden JSON as Luau long strings in a virtual filesystem, and
-  shims for `@lune/fs` and `@lune/serde` (JSON through `src/OpenUI/lang/json.luau`, preserving
-  key order and JS semantics rather than using `HttpService:JSONDecode`).
-- Specs needing Lune-only modules (`@lune/roblox`, `@lune/luau`, etc.) are skipped and listed
-  with their reason in the output.
+  `require` shim, inlined fixture/golden/library JSON as Luau long strings in a virtual
+  filesystem, and shims for `@lune/fs`, `@lune/serde` (JSON through
+  `src/OpenUI/lang/json.luau`, preserving key order and JS semantics rather than using
+  `HttpService:JSONDecode`) and `@lune/task`.
+- `@lune/roblox` and `tests/mock/roblox.luau` resolve to
+  `tools/engine/shims/roblox-engine.luau` in the engine bundle. The shim wraps the real engine
+  Datatypes, services and Instances with a thin proxy that only adds test-firable signals and
+  the `Mock.*` helpers used by the suite; properties, hierarchy, attributes and methods go to
+  the real engine Instance. `Mock.layout` waits one frame (`task.wait()`) instead of simulating
+  layout, and `Mock.fire`/`Mock.click`/`Mock.type` dispatch to the proxy's test signals.
+- In `--dry-run`, the bundle is generated with the real Lune `tests/mock/roblox.luau` and
+  `@lune/roblox` injected by the harness (Lune has no Roblox engine globals), so dry-run runs
+  the same specs under the Lune mock.
+- The engine bundle sets `_G.OPENUI_ENGINE = true`; specs can read it through
+  `tests/support/engine.luau` (`Engine.isEngine()` / `Engine.unlessEngine(fn)`). Mock-only
+  deterministic numeric assertions (text metrics and exact `AbsoluteSize` layout numbers) are
+  guarded so they still run under Lune but are skipped in the engine run.
+- Specs needing Lune-only modules (`@lune/luau`) or filesystem writes
+  (`@lune/fs` writeFile/writeDir for stress reports) are skipped and listed with their reason
+  in the output.
 - Each bundle prints one compact JSON result line at the end:
   `{"passed":N,"failed":N,"skipped":[...],"failures":[{"name":...,"error":...}]}`.
 - If the combined script would exceed the documented 4 MB Luau Execution script size limit,
   specs are split into several bundles that run sequentially.
+
+## Engine-run caveats
+
+From <https://create.roblox.com/docs/cloud/reference/LuauExecutionSessionTask>:
+
+- "A server launches, loads the place, and executes your code."
+- "In a task, physics simulation does not run. Server and local scripts within the place also
+  do not automatically run."
+- "The script may access and update the data model of the place, including invoking any module
+  scripts. However, data model changes are local to the task and cannot be persisted."
+- `RunService:IsServer` documents server context as a `Script` with `RunContext.Server` or
+  `Legacy`, or a `ModuleScript` required by one.
+
+Luau Execution is a server context with no client renderer/player. The engine can create
+`ScreenGui`/`TextLabel` Instances and compute real properties, but GUI layout/rendering docs
+say a `ScreenGui` "only shows if parented to a player's `PlayerGui`", and DevForum reports that
+`TextBounds` is `0, 0` on the server because text is not rendered (e.g.
+<https://devforum.roblox.com/t/225117>) and `AbsoluteSize` can similarly be `0` server-side
+(<https://devforum.roblox.com/t/439344>). The engine shim still forwards properties to the
+real Instance and `Mock.layout` waits a frame, so if the execution context does compute layout
+the real values are used; mock-deterministic layout assertions are skipped on engine.
 
 ## Open Cloud limits
 
