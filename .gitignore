@@ -2,4 +2,5 @@ openui/
 reference/
 .pnpm.log
 node_modules/
-relay/.dev.vars
+tools/preview/node_modules/
+build/
