@@ -28,6 +28,7 @@ export type Options = {
 	toolProvider: any?,
 	initialState: { [string]: any }?,
 	platform: { [string]: any }?,
+	assets: any?,
 	host: Reconciler.Host?,
 }
 
@@ -153,6 +154,8 @@ function Session._renderElement(
 	local ctx = {
 		theme = self.options.theme,
 		platform = self.platform,
+		-- The game's asset catalog (src/OpenUI/assets.luau): item names → images, models, prices.
+		assets = self.options.assets,
 		el = el,
 		typeName = el.typeName,
 		statementId = el.statementId,
