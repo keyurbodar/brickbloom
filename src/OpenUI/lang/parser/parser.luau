@@ -14,7 +14,6 @@ local Types = require("./types")
 local Validation = require("./validation")
 
 local T = Tokens.T
-
 local isASTNode = Ast.isASTNode
 local walkAST = Ast.walkAST
 local isElementNode = Types.isElementNode
@@ -74,42 +73,10 @@ local function omapHas(m: any, k: any): boolean
 	return m.values[k] ~= nil
 end
 
-local function omapValues(m: any): { any }
-	local out: { any } = Js.array({}) :: any
-	for _, k in m.order do
-		local v = m.values[k]
-		if v ~= nil then
-			table.insert(out, v)
-		end
-	end
-	return out
-end
-
-local function omapKeys(m: any): { any }
-	local out: { any } = Js.array({}) :: any
-	for _, k in m.order do
-		if m.values[k] ~= nil then
-			table.insert(out, k)
-		end
-	end
-	return out
-end
-
 local function omapClear(m: any)
 	m.values = {}
 	m.order = {}
 	m.count = 0
-end
-
-local function omapCopy(m: any)
-	local copy = newOrderedMap()
-	for _, k in m.order do
-		local v = m.values[k]
-		if v ~= nil then
-			omapSet(copy, k, v)
-		end
-	end
-	return copy
 end
 
 local function newOrderedSet()
@@ -148,7 +115,21 @@ local function splitLines(s: string): { string }
 	return out
 end
 
+local function isAsciiWsByte(b: number): boolean
+	return b == 32 or (b >= 9 and b <= 13)
+end
+
 local function trimJS(s: string): string
+	local n = #s
+	if n > 0 then
+		local first = string.byte(s, 1)
+		local last = string.byte(s, n)
+		-- Fast path: non-whitespace ASCII at both ends (unicode whitespace is always
+		-- multi-byte, so any non-ASCII boundary byte falls through to the pattern path).
+		if first < 128 and last < 128 and not isAsciiWsByte(first) and not isAsciiWsByte(last) then
+			return s
+		end
+	end
 	return Js.trim(s)
 end
 
@@ -339,18 +320,52 @@ local function argOrNull(args: { any }, index: number): any
 	return Js.null
 end
 
+-- Static StateRef dependencies of a statement's AST for auto-declaration. Cached by
+-- statement table: the streaming parser reuses completed statements, and the AST is
+-- immutable once parsed (componentId stamping does not change StateRef nodes).
+local stmtDepsCache: any = setmetatable({}, { __mode = "k" })
+local function stmtAutoDeclareDeps(stmt: any): { string }
+	local cached = stmtDepsCache[stmt]
+	if cached ~= nil then
+		return cached
+	end
+	local nodes: { any }
+	if stmt.kind == "state" then
+		nodes = { stmt.init }
+	elseif stmt.kind == "value" then
+		nodes = { stmt.expr }
+	elseif stmt.kind == "query" or stmt.kind == "mutation" then
+		nodes = stmt.call.args
+	else
+		nodes = {}
+	end
+	local out: { string } = {}
+	for _, node in nodes do
+		for _, dep in collectQueryDeps(node) do
+			table.insert(out, dep)
+		end
+	end
+	stmtDepsCache[stmt] = out
+	return out
+end
+
 -- Extract typed statements from the symbol table.
 -- State defaults are materialized to plain values (no raw AST in output).
 local function extractStatements(
-	stmts: { any },
+	stmts: any,
 	ctx: any,
 	partialRef: any?
 ): { stateDeclarations: any, queryStatements: any, mutationStatements: any }
 	local stateDeclarations: any = Js.object({})
 	local queryStatements: any = Js.array({})
 	local mutationStatements: any = Js.array({})
+	local isMap = type(stmts) == "table" and stmts.values ~= nil and stmts.order ~= nil
+	local order = if isMap then stmts.order else nil
+	local seq = if isMap then nil else stmts
+	local stmtCount = if isMap then #order else #seq
 
-	for _, stmt in stmts do
+	for idx = 1, stmtCount do
+		local stmt = if order ~= nil then stmts.values[order[idx]] else seq[idx]
 		if stmt.kind == "state" then
 			local value = materializeValue(stmt.init, ctx)
 			local defaultValue = stateDefault(value, stateDeclarations)
@@ -414,25 +429,14 @@ local function extractStatements(
 
 	-- Auto-declare: any $var referenced in code but not explicitly declared → null default.
 	-- collectQueryDeps already walks AST for StateRef nodes — reuse it here.
-	for _, stmt in stmts do
-		local nodes: { any }
-		if stmt.kind == "state" then
-			nodes = { stmt.init }
-		elseif stmt.kind == "value" then
-			nodes = { stmt.expr }
-		elseif stmt.kind == "query" or stmt.kind == "mutation" then
-			nodes = stmt.call.args
-		else
-			nodes = {}
-		end
-		for _, node in nodes do
-			for _, dep in collectQueryDeps(node) do
-				if partialRef ~= nil and dep == partialRef.name and partialRef.stmts[stmt] then
-					continue
-				end
-				if stateDeclarations[dep] == nil then
-					Js.set(stateDeclarations, dep, Js.null)
-				end
+	for idx = 1, stmtCount do
+		local stmt = if order ~= nil then stmts.values[order[idx]] else seq[idx]
+		for _, dep in stmtAutoDeclareDeps(stmt) do
+			if partialRef ~= nil and dep == partialRef.name and partialRef.stmts[stmt] then
+				continue
+			end
+			if stateDeclarations[dep] == nil then
+				Js.set(stateDeclarations, dep, Js.null)
 			end
 		end
 	end
@@ -461,7 +465,8 @@ local function pickEntry(stmtMap: any, rootName: string?): any
 	if omapHas(stmtMap, DEFAULT_ROOT_STATEMENT_ID) then
 		return { id = DEFAULT_ROOT_STATEMENT_ID, fallback = false }
 	end
-	for _, stmt in omapValues(stmtMap) do
+	for _, id in stmtMap.order do
+		local stmt = omapGet(stmtMap, id)
 		if stmt.kind == "value" and isComponentCall(stmt.expr) and stmt.expr.name == rootName then
 			return { id = stmt.id, fallback = true }
 		end
@@ -511,23 +516,22 @@ end
 
 local function buildResult(
 	stmtMap: any,
-	typedStmts: { any },
+	typedStmts: any,
 	wasIncomplete: boolean,
 	stmtCount: number,
 	cat: any,
 	rootName: string?,
-	partialRef: any?
+	partialRef: any?,
+	pcache: any?
 ): any
 	local entry = pickEntry(stmtMap, rootName)
 
 	local syms: { [string]: any } = {}
-	local symOrder: { string } = Js.array({}) :: any
-	for _, pair in ipairs(omapKeys(stmtMap) :: any) do
-		local id = pair
+	local symOrder: { string } = stmtMap.order
+	for _, id in symOrder do
 		local stmt = omapGet(stmtMap, id)
 		local expr = if stmt.kind == "state" then stmt.init else stmt.expr
 		syms[id] = expr
-		table.insert(symOrder, id)
 		-- Component calls get ids, so a "where did this come from" view can name them: the
 		-- statement's own call its name (it may be rendered from an expression, without a
 		-- statementId), an inline one its position. A statement the streaming parser reuses
@@ -554,14 +558,22 @@ local function buildResult(
 	local errors: any = Js.array({})
 	-- Track orphaned: start with value statement IDs, delete as they're reached.
 	-- Exclude root, state ($var), query, and mutation declarations — they're consumed separately.
-	local unreached: { [string]: boolean } = {}
-	local unreachedOrder: { string } = Js.array({}) :: any
-	for _, id in omapKeys(stmtMap) do
+	local unreached: { [string]: any }
+	if pcache ~= nil then
+		unreached = pcache.unreachedScratch or {}
+		pcache.unreachedScratch = unreached
+		for id in pairs(unreached) do
+			unreached[id] = nil
+		end
+	else
+		unreached = {}
+	end
+	local entryId = if entry ~= nil then entry.id else nil
+	for _, id in stmtMap.order do
 		local stmt = omapGet(stmtMap, id)
-		if id ~= (if entry ~= nil then entry.id else nil) then
+		if id ~= entryId then
 			if stmt.kind ~= "state" and stmt.kind ~= "query" and stmt.kind ~= "mutation" then
 				unreached[id] = true
-				table.insert(unreachedOrder, id)
 			end
 		end
 	end
@@ -574,6 +586,7 @@ local function buildResult(
 		partial = wasIncomplete,
 		currentStatementId = if entry ~= nil then entry.id else nil,
 		unreached = unreached,
+		pcache = pcache,
 	}
 
 	local root: any = Js.null
@@ -586,7 +599,6 @@ local function buildResult(
 			rootExpression = materialized
 		end
 	end
-
 	local extracted = extractStatements(typedStmts, ctx, partialRef)
 
 	-- Streaming consumers drop parser errors until the stream ends, so this reads as a stream-end check.
@@ -610,7 +622,7 @@ local function buildResult(
 	-- With no entry nothing is reachable; `no-root` alone describes the problem.
 	local orphaned: any = Js.array({})
 	if entry ~= nil then
-		for _, id in unreachedOrder do
+		for _, id in stmtMap.order do
 			if unreached[id] then
 				table.insert(orphaned, id)
 			end
@@ -933,9 +945,7 @@ local function parse(input: string, cat: any, rootName: string?): any
 		omapSet(stmtMap, s.id, stmt)
 	end
 	-- Derive from map to deduplicate — Map.set overwrites duplicates
-	local typedStmts = omapValues(stmtMap)
-
-	return buildResult(stmtMap, typedStmts, closed.wasIncomplete, stmtMap.count, cat, rootName)
+	return buildResult(stmtMap, stmtMap, closed.wasIncomplete, stmtMap.count, cat, rootName)
 end
 
 local function createStreamParser(cat: any, rootName: string?): StreamParser
@@ -945,8 +955,578 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 	-- buffer — so leading markdown prose / ```fences``` can't corrupt statement-boundary detection.
 	local cleaned = ""
 	local completedEnd = 0 -- watermark: how far into `cleaned` is already completed
+	local completedPrefix = "" -- cached cleaned[1..completedEnd] for prefix checks
 	local completedStmtMap = newOrderedMap()
 	local completedCount = 0
+
+	-- ── Persistent materialization cache (streaming optimization) ───────────
+	-- Completed statements keep the same AST for the life of a stream; pending text
+	-- changes each chunk. A cached symbol materialization records the symbols it
+	-- directly references (including missing refs). When a statement definition
+	-- changes, bumping its id invalidates its entries and every entry that
+	-- references it, cascading through reverse dependencies. Entries are keyed by
+	-- mode/name/partial; hits replay side effects in traversal order.
+	local pcache: any = {}
+	local function clearPCache()
+		pcache.versions = {}
+		pcache.defRefs = {}
+		pcache.entries = {
+			["0"] = { value = {}, expr = {} },
+			["1"] = { value = {}, expr = {} },
+		}
+		pcache.stack = {}
+		pcache.own = {}
+		pcache.rev = {}
+		pcache.cycleCount = 0
+	end
+	clearPCache()
+
+	pcache.bump = function(id: string, stmt: any)
+		if pcache.defRefs[id] == stmt then
+			return
+		end
+		pcache.defRefs[id] = stmt
+		pcache.versions[id] = (pcache.versions[id] or 0) + 1
+		local queue = { id }
+		local seen: { [string]: boolean } = {}
+		local head = 1
+		local function drop(entry: any)
+			if not entry.alive then
+				return
+			end
+			entry.alive = false
+			if entry.bucket[entry.key] == entry then
+				entry.bucket[entry.key] = nil
+			end
+			-- Unregister from every reverse-dependency set so invalidated entries do
+			-- not retain their materialized trees.
+			for dep, flags in pairs(entry.refs) do
+				if flags == 1 or flags == 3 then
+					local refs = pcache.rev[dep]
+					if refs ~= nil then
+						refs[entry] = nil
+					end
+				end
+			end
+		end
+		while head <= #queue do
+			local name = queue[head]
+			head += 1
+			if not seen[name] then
+				seen[name] = true
+				local own = pcache.own[name]
+				pcache.own[name] = nil
+				if own ~= nil then
+					for _, entry in own do
+						drop(entry)
+					end
+				end
+				local refs = pcache.rev[name]
+				pcache.rev[name] = nil
+				if refs ~= nil then
+					for entry in refs do
+						if entry.alive then
+							drop(entry)
+							table.insert(queue, entry.symbol)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- Recorders live on a stack; an active record only logs to its own (top)
+	-- frame. When a child finishes or replays, its reached/memo side effects are
+	-- merged into the parent once, so hot cache hits do not walk the whole stack.
+	-- One refs map per recorder: value bit 1 = dependency (invalidation), bit 2 =
+	-- resolved/reached (orphan tracking). Values: 1 dep only, 2 reached only, 3 both.
+	pcache.touch = function(name: string)
+		local rec = pcache.stack[#pcache.stack]
+		if rec ~= nil then
+			local flags = rec.refs[name]
+			if flags == nil then
+				rec.refs[name] = 1
+			elseif flags == 2 then
+				rec.refs[name] = 3
+			end
+		end
+	end
+
+	pcache.reach = function(name: string)
+		local rec = pcache.stack[#pcache.stack]
+		if rec ~= nil then
+			local flags = rec.refs[name]
+			if flags == nil then
+				rec.refs[name] = 2
+				rec.reachedCount += 1
+			elseif flags == 1 then
+				rec.refs[name] = 3
+				rec.reachedCount += 1
+			end
+		end
+	end
+
+	pcache.reachEntry = function(entry: any)
+		local rec = pcache.stack[#pcache.stack]
+		if rec ~= nil and not rec.reachedEntriesSet[entry] then
+			rec.reachedEntriesSet[entry] = true
+			table.insert(rec.reachedEntries, entry)
+		end
+	end
+
+	-- Only memo entries whose value materialization emitted errors need to be
+	-- replayed into ancestor entries: for effect-free values re-resolving via the
+	-- persistent cache produces the same value and no duplicate side effects.
+	pcache.noteMemo = function(key: string, value: any, hasEffects: boolean)
+		if not hasEffects then
+			return
+		end
+		local rec = pcache.stack[#pcache.stack]
+		if rec ~= nil and not rec.memoKeys[key] then
+			rec.memoKeys[key] = true
+			table.insert(rec.memos, { key = key, value = value })
+		end
+	end
+
+	pcache.noteCycle = function()
+		pcache.cycleCount += 1
+	end
+
+	pcache.get = function(name: string, mode: string, partial: boolean): any
+		local bucket = pcache.entries[if partial then "1" else "0"][mode]
+		return bucket[name]
+	end
+
+	pcache.begin = function(name: string, mode: string, partial: boolean): any
+		local rec = {
+			name = name,
+			mode = mode,
+			partial = partial,
+			refs = {},
+			reachedCount = 0,
+			reachedEntries = {},
+			reachedEntriesSet = {},
+			memos = {},
+			memoKeys = {},
+			cycle = pcache.cycleCount,
+		}
+		table.insert(pcache.stack, rec)
+		return rec
+	end
+
+	pcache.finish = function(rec: any, value: any, errorsBefore: number, unresBefore: number, ctx: any): any
+		if #pcache.stack > 0 and pcache.stack[#pcache.stack] == rec then
+			table.remove(pcache.stack)
+		else
+			for i = #pcache.stack, 1, -1 do
+				if pcache.stack[i] == rec then
+					table.remove(pcache.stack, i)
+					break
+				end
+			end
+		end
+		local parent = pcache.stack[#pcache.stack]
+		if parent ~= nil then
+			for _, entry in rec.reachedEntries do
+				if not parent.reachedEntriesSet[entry] then
+					parent.reachedEntriesSet[entry] = true
+					table.insert(parent.reachedEntries, entry)
+				end
+			end
+			for _, memo in rec.memos do
+				if not parent.memoKeys[memo.key] then
+					parent.memoKeys[memo.key] = true
+					table.insert(parent.memos, memo)
+				end
+			end
+		end
+		if rec.cycle == pcache.cycleCount then
+			local errors = {}
+			for i = errorsBefore + 1, #ctx.errors do
+				table.insert(errors, ctx.errors[i])
+			end
+			local unres = {}
+			for i = unresBefore + 1, #ctx.unres do
+				table.insert(unres, ctx.unres[i])
+			end
+			local bucket = pcache.entries[if rec.partial then "1" else "0"][rec.mode]
+			local entry = {
+				symbol = rec.name,
+				key = rec.name,
+				bucket = bucket,
+				value = value,
+				refs = rec.refs,
+				reachedEntries = rec.reachedEntries,
+				memos = rec.memos,
+				errors = errors,
+				unres = unres,
+				alive = true,
+				simple = #errors == 0
+					and #unres == 0
+					and rec.reachedCount == 0
+					and #rec.reachedEntries == 0
+					and #rec.memos == 0,
+			}
+			bucket[rec.name] = entry
+			local own = pcache.own[rec.name]
+			if own == nil then
+				own = {}
+				pcache.own[rec.name] = own
+			end
+			table.insert(own, entry)
+			for dep, flags in pairs(rec.refs) do
+				if flags == 1 or flags == 3 then
+					local refs = pcache.rev[dep]
+					if refs == nil then
+						refs = {}
+						pcache.rev[dep] = refs
+					end
+					refs[entry] = true
+				end
+			end
+			-- Parent entries replay this entry's reached side effects by pointer.
+			local grandparent = pcache.stack[#pcache.stack]
+			if grandparent ~= nil and not grandparent.reachedEntriesSet[entry] then
+				grandparent.reachedEntriesSet[entry] = true
+				table.insert(grandparent.reachedEntries, entry)
+			end
+		end
+		return rec.deps
+	end
+
+	pcache.abort = function(rec: any)
+		if #pcache.stack > 0 and pcache.stack[#pcache.stack] == rec then
+			table.remove(pcache.stack)
+			return
+		end
+		for i = #pcache.stack, 1, -1 do
+			if pcache.stack[i] == rec then
+				table.remove(pcache.stack, i)
+				return
+			end
+		end
+	end
+
+	local function applyReachedEntries(entry: any, ctx: any)
+		for name, flags in pairs(entry.refs) do
+			if (flags == 2 or flags == 3) and ctx.unreached ~= nil then
+				ctx.unreached[name] = nil
+			end
+		end
+		for _, child in entry.reachedEntries do
+			applyReachedEntries(child, ctx)
+		end
+	end
+
+	pcache.replay = function(entry: any, key: string, ctx: any)
+		for _, name in entry.unres do
+			table.insert(ctx.unres, name)
+		end
+		for _, err in entry.errors do
+			table.insert(ctx.errors, err)
+		end
+		applyReachedEntries(entry, ctx)
+		pcache.reachEntry(entry)
+		local memo = ctx.memo
+		if memo ~= nil then
+			for _, m in entry.memos do
+				if memo[m.key] == nil then
+					memo[m.key] = m.value
+					pcache.noteMemo(m.key, m.value, true)
+				end
+			end
+			if #entry.unres == 0 and memo[key] == nil then
+				memo[key] = entry.value
+				if #entry.errors > 0 then
+					pcache.noteMemo(key, entry.value, true)
+				end
+			end
+		end
+	end
+
+	-- ── Incremental preprocessing (fences fall back to full preprocess) ─────
+	-- For the common unfenced stream, trimJS/stripComments are processed as text
+	-- arrives: complete lines become an append-only stripped prefix, and only the
+	-- current last line is rescanned. The full preprocess() still runs for fenced
+	-- input (or if trim changes an already-processed prefix).
+	local cs_lineOut = "" -- stripped output of the current (unterminated) line
+	local cs_inStr: string? = nil
+	local cs_esc = false
+	local cs_comment = false
+	local cs_pendingSlash = false
+	-- Output leading/trailing trim state (outer trimJS).
+	local outCore = ""
+	local outTailWs = ""
+	local outLeadStarted = false
+	-- Raw trimJS(raw) state: leading skip, trailing held tail, fence detection.
+	local rawLeadPos = 1
+	local rawLeadDone = false
+	local rawFedEnd = 0
+	local rawKnownLen = 0
+	local fenceTail = ""
+	local hasFence = false
+	local lastCleanedBuf: string? = nil
+	local cachedCleaned = ""
+
+	local function resetCommentStripper()
+		cs_lineOut = ""
+		cs_inStr = nil
+		cs_esc = false
+		cs_comment = false
+		cs_pendingSlash = false
+		outCore = ""
+		outTailWs = ""
+		outLeadStarted = false
+		rawLeadPos = 1
+		rawLeadDone = false
+		rawFedEnd = 0
+		rawKnownLen = 0
+		fenceTail = ""
+		hasFence = false
+	end
+
+	local function stripLeadingWs(s: string): string
+		local i = 1
+		local n = #s
+		while i <= n do
+			local w = wsLenAt(s, i)
+			if w == 0 then
+				break
+			end
+			i += w
+		end
+		return string.sub(s, i)
+	end
+
+	local function isPartialWsAtEnd(s: string, pos: number): boolean
+		local rest = string.sub(s, pos)
+		for _, w in UNICODE_WS do
+			if #rest < #w and string.sub(w, 1, #rest) == rest then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function isSingleByteWsString(s: string): boolean
+		for i = 1, #s do
+			local w = wsLenAt(s, i)
+			if w ~= 1 then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function appendOutputChunk(chunk: string)
+		if not outLeadStarted then
+			local trimmed = stripLeadingWs(chunk)
+			if trimmed == "" then
+				return
+			end
+			outLeadStarted = true
+			chunk = trimmed
+		end
+		local core = trimEndJS(chunk)
+		if core ~= "" then
+			if outTailWs ~= "" then
+				outCore ..= outTailWs
+				outTailWs = ""
+			end
+			outCore ..= core
+		end
+		if core ~= chunk then
+			outTailWs ..= string.sub(chunk, #core + 1)
+		end
+	end
+
+	local function outputSnapshot(): string
+		local snap = cs_lineOut
+		if cs_pendingSlash then
+			snap ..= "/"
+		end
+		if not outLeadStarted then
+			snap = stripLeadingWs(snap)
+			if snap == "" then
+				return ""
+			end
+			local core = trimEndJS(snap)
+			if core == "" then
+				return ""
+			end
+			return core
+		end
+		if snap == "" then
+			return outCore
+		end
+		local core = trimEndJS(snap)
+		if core == "" then
+			return outCore
+		end
+		return outCore .. outTailWs .. core
+	end
+
+	local function csFeedSegment(segment: string)
+		if cs_comment then
+			return
+		end
+		local i = 1
+		local len = #segment
+		while i <= len do
+			local c = string.sub(segment, i, i)
+			if cs_pendingSlash then
+				cs_pendingSlash = false
+				if c == "/" then
+					cs_lineOut = trimEndJS(cs_lineOut)
+					cs_comment = true
+					return
+				else
+					cs_lineOut ..= "/"
+				end
+			end
+			if cs_inStr ~= nil then
+				cs_lineOut ..= c
+				if cs_esc then
+					cs_esc = false
+				elseif c == "\\" then
+					cs_esc = true
+				elseif c == cs_inStr then
+					cs_inStr = nil
+				end
+			elseif c == '"' or c == "'" then
+				cs_inStr = c
+				cs_lineOut ..= c
+			elseif c == "#" then
+				cs_lineOut = trimEndJS(cs_lineOut)
+				cs_comment = true
+				return
+			elseif c == "/" then
+				cs_pendingSlash = true
+			else
+				cs_lineOut ..= c
+			end
+			i += 1
+		end
+	end
+
+	local function csEndLine()
+		if cs_pendingSlash then
+			cs_lineOut ..= "/"
+			cs_pendingSlash = false
+		end
+		appendOutputChunk(cs_lineOut .. "\n")
+		cs_lineOut = ""
+		cs_comment = false
+		cs_esc = false
+	end
+
+	local function csFeed(delta: string)
+		local start = 1
+		while true do
+			local nl = string.find(delta, "\n", start, true)
+			if nl == nil then
+				if start <= #delta then
+					csFeedSegment(string.sub(delta, start))
+				end
+				break
+			end
+			if nl > start then
+				csFeedSegment(string.sub(delta, start, nl - 1))
+			end
+			csEndLine()
+			start = nl + 1
+		end
+	end
+
+	local function feedRawUpdate(delta: string)
+		if not rawLeadDone then
+			local pos = rawLeadPos
+			local n = #buf
+			while pos <= n do
+				local w = wsLenAt(buf, pos)
+				if w > 0 then
+					pos += w
+				elseif isPartialWsAtEnd(buf, pos) then
+					break
+				else
+					rawLeadDone = true
+					break
+				end
+			end
+			rawLeadPos = pos
+			if not rawLeadDone then
+				return
+			end
+			rawFedEnd = rawLeadPos - 1
+		end
+		if delta ~= "" and isSingleByteWsString(delta) then
+			return
+		end
+		local start = rawFedEnd + 1
+		if start > #buf then
+			return
+		end
+		local region = string.sub(buf, start)
+		local lastEnd = 0
+		local i = 1
+		local len = #region
+		while i <= len do
+			local w = wsLenAt(region, i)
+			if w > 0 then
+				i += w
+			elseif isPartialWsAtEnd(region, i) then
+				break
+			else
+				lastEnd = i
+				i += 1
+			end
+		end
+		if lastEnd > 0 then
+			csFeed(string.sub(region, 1, lastEnd))
+			rawFedEnd += lastEnd
+		end
+	end
+
+	local function computeCleaned(): string
+		if buf == lastCleanedBuf then
+			return cachedCleaned
+		end
+		local delta = string.sub(buf, rawKnownLen + 1)
+		rawKnownLen = #buf
+		if not hasFence then
+			local scan = fenceTail .. delta
+			if string.find(scan, "```", 1, true) ~= nil then
+				hasFence = true
+			end
+			fenceTail = string.sub(scan, math.max(1, #scan - 1))
+		end
+		local nextCleaned: string
+		if hasFence then
+			nextCleaned = preprocess(buf)
+		else
+			if delta ~= "" then
+				feedRawUpdate(delta)
+			end
+			nextCleaned = outputSnapshot()
+		end
+		cachedCleaned = nextCleaned
+		lastCleanedBuf = buf
+		return nextCleaned
+	end
+
+	-- Pending statement parse cache: chunks inside the same partial statement (and
+	-- repeated getResult calls) reuse its parsed AST and statement table.
+	local pendingTextCache: string? = nil
+	local pendingClosed: any = nil
+	local pendingParsed: { any } = {}
+	local pendingCount = 0
+
+	local function clearPendingCache()
+		pendingTextCache = nil
+		pendingClosed = nil
+		pendingParsed = {}
+		pendingCount = 0
+	end
 
 	local function addStmt(text: string)
 		-- `text` is sliced from `cleaned`, so it's already fence/comment-free.
@@ -959,6 +1539,7 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 			local stmt = classifyStatement(s, expr)
 			omapSet(completedStmtMap, s.id, stmt)
 			completedCount += 1
+			pcache.bump(s.id, stmt)
 		end
 	end
 
@@ -968,12 +1549,17 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 	-- and re-scan. When the prefix is stable (the common streaming case) the cache
 	-- is kept; pending text is overlaid on a copy when building the current result.
 	local function refreshCleaned()
-		local nextCleaned = preprocess(buf)
-		local prefix = string.sub(cleaned, 1, completedEnd)
-		if string.sub(nextCleaned, 1, #prefix) ~= prefix then
+		local nextCleaned = computeCleaned()
+		if
+			completedEnd > 0
+			and (completedEnd > #nextCleaned or string.find(nextCleaned, completedPrefix, 1, true) ~= 1)
+		then
 			completedEnd = 0
+			completedPrefix = ""
 			omapClear(completedStmtMap)
 			completedCount = 0
+			clearPCache()
+			clearPendingCache()
 		end
 		cleaned = nextCleaned
 	end
@@ -1034,6 +1620,9 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 			end
 			i += 1
 		end
+		if completedEnd > #completedPrefix then
+			completedPrefix = string.sub(cleaned, 1, completedEnd)
+		end
 
 		return stmtStart -- start of the current pending (incomplete) statement
 	end
@@ -1078,45 +1667,82 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 			end
 			return buildResult(
 				completedStmtMap,
-				omapValues(completedStmtMap),
+				completedStmtMap,
 				false,
 				completedCount,
 				cat,
-				rootName
+				rootName,
+				nil,
+				pcache
 			)
 		end
 
 		-- `cleaned` is already preprocessed (fences + comments stripped); just
 		-- autoclose the incomplete trailing statement so it's syntactically valid.
-		local closed = autoClose(pendingText)
-		local stmts = split(tokenize(closed.text))
+		if pendingTextCache ~= pendingText then
+			local closed = autoClose(pendingText)
+			local stmts = split(tokenize(closed.text))
+			local parsed: { any } = {}
+			for _, s in stmts do
+				local expr = parseExpression(s.tokens)
+				table.insert(parsed, { s = s, stmt = classifyStatement(s, expr) })
+			end
+			pendingTextCache = pendingText
+			pendingClosed = closed
+			pendingParsed = parsed
+			pendingCount = #stmts
+		end
+		local closed = pendingClosed
+		local parsed = pendingParsed
 
-		if #stmts == 0 then
+		if pendingCount == 0 then
 			if completedCount == 0 then
 				return emptyResult(closed.wasIncomplete)
 			end
 			return buildResult(
 				completedStmtMap,
-				omapValues(completedStmtMap),
+				completedStmtMap,
 				closed.wasIncomplete,
 				completedCount,
 				cat,
-				rootName
+				rootName,
+				nil,
+				pcache
 			)
 		end
 
 		-- New IDs can render progressively; existing IDs are replaced only when
 		-- the pending expression no longer needs automatic closing.
-		local allStmtMap = omapCopy(completedStmtMap)
+		-- Temporarily overlay pending statements on the completed map and restore
+		-- afterwards instead of copying the whole map every chunk.
+		local allStmtMap = completedStmtMap
+		local oldOrderLen = #allStmtMap.order
+		local oldCount = allStmtMap.count
+		local savedValues: { [any]: any } = {}
 		local pendingStmts: { [any]: boolean } = {}
-		for _, s in stmts do
+		for _, item in parsed do
+			local s = item.s
+			local stmt = item.stmt
 			if omapHas(completedStmtMap, s.id) and closed.wasIncomplete then
 				continue
 			end
-			local expr = parseExpression(s.tokens)
-			local stmt = classifyStatement(s, expr)
+			if savedValues[s.id] == nil then
+				savedValues[s.id] = if allStmtMap.values[s.id] ~= nil then allStmtMap.values[s.id] else false
+			end
 			omapSet(allStmtMap, s.id, stmt)
 			pendingStmts[stmt] = true
+			pcache.bump(s.id, stmt)
+		end
+		local function restoreStmtMap()
+			for id, old in savedValues do
+				allStmtMap.values[id] = if old == false then nil else old
+			end
+			if #allStmtMap.order > oldOrderLen then
+				while #allStmtMap.order > oldOrderLen do
+					table.remove(allStmtMap.order)
+				end
+			end
+			allStmtMap.count = oldCount
 		end
 		-- A `$name` ending the raw text may still be growing (`$d` of `$dishes`): skip it unless
 		-- the stream is complete or the same name already appears in full in the pending text.
@@ -1135,25 +1761,36 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 			end
 		end
 		-- Derive from map to deduplicate
-		local allTypedStmts = omapValues(allStmtMap)
-
-		return buildResult(
+		local ok, result = pcall(
+			buildResult,
 			allStmtMap,
-			allTypedStmts,
+			allStmtMap,
 			closed.wasIncomplete,
-			completedCount + #stmts,
+			completedCount + pendingCount,
 			cat,
 			rootName,
-			if tailName ~= nil then { name = tailName, stmts = pendingStmts } else nil
+			if tailName ~= nil then { name = tailName, stmts = pendingStmts } else nil,
+			pcache
 		)
+		restoreStmtMap()
+		if not ok then
+			error(result, 0)
+		end
+		return result
 	end
 
 	local function reset()
 		buf = ""
 		cleaned = ""
+		cachedCleaned = ""
+		lastCleanedBuf = nil
 		completedEnd = 0
+		completedPrefix = ""
 		omapClear(completedStmtMap)
 		completedCount = 0
+		resetCommentStripper()
+		clearPendingCache()
+		clearPCache()
 	end
 
 	return {
@@ -1162,7 +1799,7 @@ local function createStreamParser(cat: any, rootName: string?): StreamParser
 			return currentResult(complete)
 		end,
 		set = function(fullText: string, complete: boolean?): any
-			if #fullText < #buf or string.sub(fullText, 1, #buf) ~= buf then
+			if #fullText < #buf or (buf ~= "" and string.find(fullText, buf, 1, true) ~= 1) then
 				reset()
 			end
 			local delta = string.sub(fullText, #buf + 1)

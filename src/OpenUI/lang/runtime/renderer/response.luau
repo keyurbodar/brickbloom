@@ -10,6 +10,7 @@ local Message = require("../../message")
 -- parseMessage reads the rest (content, attributes, end).
 local SCRIPTS = "]]>openui:scripts"
 local CONTENT_PREFIX = "]]>openui:content"
+local MESSAGE_PREFIX = "]]>openui:"
 
 export type Scripts = {
 	names: { [string]: boolean },
@@ -182,6 +183,41 @@ end
 -- Reads an OpenUI Cloud response: a stored message (see parseMessage) plus its scripts section.
 local function parseResponseBundle(response: string?, streaming: boolean): ResponseBundle
 	local text = Js.coalesce(response, "")
+	-- Streaming optimization: without a `]]>` marker the text is plain content with no
+	-- content/scripts/end sections (the same result the full scan below returns), unless a
+	-- still-streaming final line is an unfinished `]]>openui:` marker that parseMessage holds back.
+	if string.find(text, "]]>", 1, true) == nil then
+		local safe = true
+		if Js.truthy(streaming) and #text > 0 then
+			local n = #text
+			local start = math.max(1, n - #MESSAGE_PREFIX + 1)
+			local nl = string.find(text, "\n", start, true)
+			local last: string? = nil
+			if nl ~= nil then
+				last = string.sub(text, nl + 1)
+			elseif n < #MESSAGE_PREFIX then
+				last = text
+			else
+				last = nil
+			end
+			if
+				last ~= nil
+				and last ~= ""
+				and #last < #MESSAGE_PREFIX
+				and string.sub(MESSAGE_PREFIX, 1, #last) == last
+			then
+				safe = false
+			end
+		end
+		if safe then
+			return {
+				program = text,
+				scripts = {},
+				complete = true,
+				isBundle = false,
+			}
+		end
+	end
 	-- Framed once a content line is in. A line still streaming does not count yet.
 	local line = contentLineNewline(text)
 	local framed = line ~= nil and (not Js.truthy(streaming) or line == "\n")

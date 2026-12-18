@@ -132,8 +132,21 @@ end
 -- depends on the path, so it is not memoized. Validation copies on write, so a shared result
 -- is never pruned in place.
 --
+-- Deviation from lang-core (streaming optimization): `ctx.pcache` is an optional cache
+-- provided only by the streaming parser. It persists resolved symbol values across calls
+-- (keyed by symbol definition versions and `ctx.partial`), replaying the side effects
+-- (unresolved names, validation errors, reached ids, per-pass memo entries) in traversal
+-- order so a cache hit returns the same result as a full materialization. Without
+-- `ctx.pcache`, behavior is identical to the port.
 local function resolveRef(name: string, ctx: any, mode: string): any
+	local pcache = ctx.pcache
 	if ctx.visited[name] or ctx.syms[name] == nil then
+		if pcache ~= nil then
+			if ctx.visited[name] then
+				pcache.noteCycle()
+			end
+			pcache.touch(name)
+		end
 		table.insert(ctx.unres, name)
 		if mode == "expr" then
 			return { k = "Ph", n = name }
@@ -141,6 +154,10 @@ local function resolveRef(name: string, ctx: any, mode: string): any
 		return Js.null
 	end
 	local target = ctx.syms[name]
+	if pcache ~= nil then
+		pcache.touch(name)
+		pcache.reach(name)
+	end
 	if ctx.unreached ~= nil then
 		ctx.unreached[name] = nil
 	end
@@ -149,17 +166,33 @@ local function resolveRef(name: string, ctx: any, mode: string): any
 		local refType = if target.name == Builtins.RESERVED_CALLS.Mutation then "mutation" else "query"
 		return { k = "RuntimeRef", n = name, refType = refType }
 	end
-	local key = mode .. ":" .. name
-	if ctx.memo == nil then
-		ctx.memo = {}
+	local key: string? = nil
+	if ctx.memo ~= nil then
+		key = mode .. ":" .. name
+		local memoHit = ctx.memo[key]
+		if memoHit ~= nil then
+			return memoHit
+		end
 	end
-	local memo = ctx.memo
-	if memo[key] ~= nil then
-		return memo[key]
+	if pcache ~= nil then
+		local entry = pcache.get(name, mode, ctx.partial)
+		if entry ~= nil then
+			-- Effect-free values are fully represented by the entry; nothing to replay.
+			if entry.simple then
+				return entry.value
+			end
+			pcache.replay(entry, mode .. ":" .. name, ctx)
+			return entry.value
+		end
 	end
 	ctx.visited[name] = true
+	local rec = if pcache ~= nil then pcache.begin(name, mode, ctx.partial) else nil
+	if pcache ~= nil then
+		pcache.touch(name) -- record this symbol's own definition version in its entry
+	end
+	local unresBefore = #ctx.unres
+	local errorsBefore = if rec ~= nil then #ctx.errors else 0
 	local function body()
-		local unresBefore = #ctx.unres
 		local value
 		if mode == "value" then
 			value = materializeValue(target, ctx)
@@ -169,15 +202,32 @@ local function resolveRef(name: string, ctx: any, mode: string): any
 		if mode == "value" and Types.isElementNode(value) then
 			value = withStatementId(value, name)
 		end
-		if #ctx.unres == unresBefore then
-			memo[key] = value
-		end
 		return value
 	end
 	local ok, result = pcall(withStatement, ctx, name, body)
 	ctx.visited[name] = nil
 	if not ok then
+		if rec ~= nil then
+			pcache.abort(rec)
+		end
 		error(result, 0)
+	end
+	if rec ~= nil then
+		pcache.finish(rec, result, errorsBefore, unresBefore, ctx)
+		if #ctx.unres == unresBefore and #ctx.errors > errorsBefore then
+			if ctx.memo == nil then
+				ctx.memo = {}
+			end
+			key = mode .. ":" .. name
+			ctx.memo[key] = result
+			pcache.noteMemo(key, result, true)
+		end
+	elseif #ctx.unres == unresBefore then
+		if ctx.memo == nil then
+			ctx.memo = {}
+		end
+		key = mode .. ":" .. name
+		ctx.memo[key] = result
 	end
 	return result
 end

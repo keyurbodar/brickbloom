@@ -279,6 +279,47 @@ local MISSING_REF = setmetatable({}, { __name = "missingRef" })
 
 local validateSchemaValue: (value: any, schema: any, component: string, path: string, ctx: any) -> any
 
+-- Streaming optimization: a table value that validated unchanged with no issues against the
+-- same schema/catalog/partial flag validates the same way again. Weak keys keep this bounded
+-- to values still referenced by the parser's materialization cache.
+local validTableCache: any = setmetatable({}, { __mode = "k" })
+
+local function cacheKeyGet(value: any, schema: any, ctx: any): boolean
+	local bySchema = validTableCache[value]
+	if bySchema == nil then
+		return false
+	end
+	local byCat = bySchema[schema]
+	if byCat == nil then
+		return false
+	end
+	local byPartial = byCat[if ctx.cat == nil then false else ctx.cat]
+	if byPartial == nil then
+		return false
+	end
+	return byPartial[if ctx.partial then "1" else "0"] == true
+end
+
+local function cacheKeySet(value: any, schema: any, ctx: any)
+	local bySchema: any = validTableCache[value]
+	if bySchema == nil then
+		bySchema = {}
+		validTableCache[value] = bySchema
+	end
+	local byCat: any = bySchema[schema]
+	if byCat == nil then
+		byCat = {}
+		bySchema[schema] = byCat
+	end
+	local catKey = if ctx.cat == nil then false else ctx.cat
+	local byPartial: any = byCat[catKey]
+	if byPartial == nil then
+		byPartial = {}
+		byCat[catKey] = byPartial
+	end
+	byPartial[if ctx.partial then "1" else "0"] = true
+end
+
 -- Position check for a component element in a data slot: slots that admit
 -- components ($ref / anyOf / oneOf members) are left unchecked, a slot
 -- declaring a plain-data shape can never be satisfied by a component, and
@@ -388,29 +429,32 @@ local function validateObjectValue(
 			end
 		end
 	end
-	for _, key in Js.keys(props) do
-		if obj[key] == nil then
-			continue
-		end
-		local sub = props[key]
-		local nextValue = validateSchemaValue(obj[key], sub, component, path .. "/" .. key, ctx)
-		if nextValue == INVALID then
-			nextValue = resolveInvalidValue(includesSameValueZero(required, key), getSchemaDefaultValue(sub))
-			if nextValue == INVALID then
-				invalid = true
+	if next(props) ~= nil then
+		for _, key in Js.keys(props) do
+			if obj[key] == nil then
 				continue
 			end
-		end
-		if nextValue == obj[key] then
-			continue
-		end
-		if out == nil then
-			out = Js.clone(obj)
-		end
-		if nextValue == nil then
-			out[key] = nil
-		else
-			Js.set(out, key, nextValue)
+			local sub = props[key]
+			local nextValue = validateSchemaValue(obj[key], sub, component, path .. "/" .. key, ctx)
+			if nextValue == INVALID then
+				nextValue =
+					resolveInvalidValue(includesSameValueZero(required, key), getSchemaDefaultValue(sub))
+				if nextValue == INVALID then
+					invalid = true
+					continue
+				end
+			end
+			if nextValue == obj[key] then
+				continue
+			end
+			if out == nil then
+				out = Js.clone(obj)
+			end
+			if nextValue == nil then
+				out[key] = nil
+			else
+				Js.set(out, key, nextValue)
+			end
 		end
 	end
 	if invalid then
@@ -443,7 +487,18 @@ local function validateArrayValue(
 	local out: any = nil
 	for i = 0, #value - 1 do
 		local idx = i + 1
-		local nextValue = validateSchemaValue(value[idx], items, component, path .. "/" .. tostring(i), ctx)
+		local item = value[idx]
+		local nextValue
+		if
+			type(item) == "table"
+			and not isElementNode(item)
+			and type(items) == "table"
+			and cacheKeyGet(item, items, ctx)
+		then
+			nextValue = item
+		else
+			nextValue = validateSchemaValue(item, items, component, path .. "/" .. tostring(i), ctx)
+		end
 		if nextValue ~= value[idx] and out == nil then
 			local copy = Js.array({})
 			for k = 1, idx - 1 do
@@ -539,14 +594,26 @@ function validateSchemaValue(value: any, schema: any, component: string, path: s
 		return INVALID
 	end
 
+	-- Deviation from lang-core (streaming optimization): memoize successful,
+	-- unchanged validations of table values across calls.
+	local cacheable = type(value) == "table" and not isElementNode(value) and type(schema) == "table"
+	if cacheable and cacheKeyGet(value, schema, ctx) then
+		return value
+	end
+	local errorsBefore = #ctx.errors
 	local schemaType = s["type"]
+	local result
 	if schemaType == "object" then
-		return validateObjectValue(value, s, component, path, ctx)
+		result = validateObjectValue(value, s, component, path, ctx)
+	elseif schemaType == "array" then
+		result = validateArrayValue(value, s, component, path, ctx)
+	else
+		result = if validateLeafValue(value, s, component, path, ctx) then INVALID else value
 	end
-	if schemaType == "array" then
-		return validateArrayValue(value, s, component, path, ctx)
+	if cacheable and result == value and #ctx.errors == errorsBefore then
+		cacheKeySet(value, schema, ctx)
 	end
-	return if validateLeafValue(value, s, component, path, ctx) then INVALID else value
+	return result
 end
 
 return {
