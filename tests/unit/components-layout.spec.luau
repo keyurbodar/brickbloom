@@ -158,6 +158,34 @@ local function columnsOf(grid: any): number
 end
 
 return function(it)
+	it("Panel holds the place of content still streaming with at most two placeholders", function()
+		local function content(v: any): any
+			return findHost(v, "Frame", "PanelContent")
+		end
+		local function placeholders(v: any): number
+			local count = 0
+			for _, child in content(v).children do
+				if
+					type(child.props) == "table"
+					and type(child.props.Key) == "string"
+					and string.sub(child.props.Key, 1, 7) == "pending"
+				then
+					count += 1
+				end
+			end
+			return count
+		end
+		local streaming = makeCtx()
+		streaming.isStreaming = true
+		streaming.pending = 5
+		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, streaming)), 2)
+		streaming.pending = 1
+		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, streaming)), 1)
+		local done = makeCtx()
+		done.pending = 3
+		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, done)), 0, "none once complete")
+	end)
+
 	it("Panel builds a titled root window with header, accent, close space and scrolling content", function()
 		local ctx = makeCtx()
 		local v = Panel.component({

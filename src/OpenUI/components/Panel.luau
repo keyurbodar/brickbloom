@@ -4,6 +4,7 @@
 local Js = require("../lang/js")
 local V = require("../render/vnode")
 local P = require("./primitives")
+local Skeleton = require("../render/skeleton")
 
 local CHILD_COMPONENTS = {
 	"Panel",
@@ -209,6 +210,18 @@ local function component(props: any, ctx: any): any
 	local _, viewportHeight = viewportSize(ctx)
 	local maxScrollHeight = math.max(160, math.floor(viewportHeight * 0.68))
 	local renderedChildren = ctx.renderList(props.children, ctx.scope)
+	-- Pieces the answer has named but not streamed yet: hold their place with at most two calm
+	-- placeholders (a block, then a shorter line) so the panel reads as "filling in", not empty.
+	local pending = if ctx.isStreaming then math.min(tonumber(ctx.pending) or 0, 2) else 0
+	for index = 1, pending do
+		local hint = if index == 1
+			then { kind = "block", height = 56 }
+			else { kind = "line", height = 14, width = UDim.new(0.6, 0) }
+		local placeholder = Skeleton.vnode(theme, hint :: any)
+		placeholder.props.Key = "pending" .. tostring(index)
+		placeholder.props.LayoutOrder = 10000 + index
+		table.insert(renderedChildren, placeholder)
+	end
 	local contentStack = P.stack(theme, {
 		name = "PanelContent",
 		direction = "column",

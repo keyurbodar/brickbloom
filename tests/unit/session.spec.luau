@@ -287,6 +287,31 @@ local STREAM_PROGRAM = table.concat({
 local TEXT_STREAM_PROGRAM = 'root = Text("Hello streaming world")'
 
 return function(it)
+	it("after a slow streamed render, the next render waits instead of taking the next frame", function()
+		local session = newSession()
+		local deferred = 0
+		session.host.defer = function(fn: () -> ())
+			deferred += 1
+			fn()
+		end
+		session:setResponse('root = Panel("P", [Text("hi")])', true)
+		T.eq(deferred, 1, "fast renders use the next frame")
+		session.lastRenderCost = 1
+		session:setResponse('root = Panel("P", [Text("hi there")])', true)
+		T.eq(deferred, 1, "a slow render pushes the next one onto a delay")
+		T.eq(session.scheduled, true)
+		session:destroy()
+	end)
+
+	it("counts pieces that are named but not streamed yet", function()
+		local session = newSession()
+		session:setResponse('root = Panel("P", [a, b])\na = Text("x")\n', true)
+		T.eq(session.pending, 1)
+		session:setResponse('root = Panel("P", [a, b])\na = Text("x")\nb = Text("y")', false)
+		T.eq(session.pending, 0)
+		session:destroy()
+	end)
+
 	it("renders a full program to the expected instance tree", function()
 		local session, _tracker, parent = newSession()
 		session:setResponse(STREAM_PROGRAM, false)

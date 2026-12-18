@@ -112,31 +112,48 @@ function Session.finish(self: any)
 	self:render()
 end
 
--- Re-render at most once per frame.
+-- A render that costs more than this (seconds) is "slow": the next streamed render waits
+-- SLOW_RENDER_DELAY instead of the next frame, so huge answers cannot eat every frame.
+local RENDER_BUDGET = 0.004
+local SLOW_RENDER_DELAY = 0.1
+
+-- Re-render at most once per frame (or once per SLOW_RENDER_DELAY after a slow render).
 function Session.invalidate(self: any)
 	if self.scheduled or self.destroyed then
 		return
 	end
 	self.scheduled = true
-	self.host.defer(function()
+	local function run()
 		self.scheduled = false
 		if not self.destroyed then
 			self:render()
 		end
-	end)
+	end
+	if self.streaming and (self.lastRenderCost or 0) > RENDER_BUDGET then
+		Task.delay(SLOW_RENDER_DELAY, run)
+	else
+		self.host.defer(run)
+	end
 end
 
 function Session.render(self: any)
 	if self.destroyed then
 		return
 	end
+	local started = os.clock()
 	local out = self.runtime.render(self.text, self.streaming)
 	self.view = out.view
 	self.tree = out.tree
+	-- References the answer has named but not defined yet (forward refs while streaming).
+	local parsed = self.runtime.getParseResult()
+	local meta = if type(parsed) == "table" and not Js.isNull(parsed) then parsed.meta else nil
+	local unresolved = if type(meta) == "table" then meta.unresolved else nil
+	self.pending = if self.streaming and type(unresolved) == "table" then #unresolved else 0
 	local root = out.tree.root
 	local v = if root ~= nil and not Js.isNull(root) then V.element(root) else nil
 	self.mounted = self.reconciler:reconcile(self.mounted, v, self.options.parent, {})
 	self.runtime.commit()
+	self.lastRenderCost = os.clock() - started
 end
 
 function Session.destroy(self: any)
@@ -176,6 +193,9 @@ function Session._renderElement(
 		typeName = el.typeName,
 		statementId = el.statementId,
 		isStreaming = view.isStreaming,
+		-- How many named pieces have not streamed in yet (0 once the answer is complete).
+		-- The root uses it to show placeholders for content on its way.
+		pending = self.pending or 0,
 		formName = formName,
 		scope = scope,
 	}
