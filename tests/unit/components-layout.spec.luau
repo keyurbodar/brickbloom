@@ -170,6 +170,7 @@ return function(it)
 					type(child.props) == "table"
 					and type(child.props.Key) == "string"
 					and string.sub(child.props.Key, 1, 7) == "pending"
+					and child.props.Visible ~= false
 				then
 					count += 1
 				end
@@ -181,6 +182,9 @@ return function(it)
 		streaming.pending = 5
 		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, streaming)), 2)
 		streaming.pending = 1
+		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, streaming)), 1)
+		-- Between statements the block stays up, so the panel never flickers empty mid-stream.
+		streaming.pending = 0
 		T.eq(placeholders(Panel.component({ title = "Shop", children = {} }, streaming)), 1)
 		local done = makeCtx()
 		done.pending = 3

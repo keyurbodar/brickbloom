@@ -7,7 +7,8 @@ local rb = require("@lune/roblox")
 local env: any = getfenv(1)
 env.Color3 = env.Color3 or rb.Color3
 env.UDim2 = env.UDim2 or rb.UDim2
-if env.Path2DControlPoint == nil then
+local installedControlPoint = env.Path2DControlPoint == nil
+if installedControlPoint then
 	env.Path2DControlPoint = {
 		new = function(position: any, leftTangent: any, rightTangent: any)
 			return {
@@ -189,4 +190,11 @@ return function(it)
 			T.eq(#created, 2, "factory created frame and path")
 		end
 	)
+
+	-- Later specs render icons against the mock, which has no Path2D geometry.
+	it("removes the Path2DControlPoint stand-in", function()
+		if installedControlPoint then
+			env.Path2DControlPoint = nil
+		end
+	end)
 end

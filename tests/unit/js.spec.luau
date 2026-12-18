@@ -70,4 +70,14 @@ return function(it)
 		T.ok(not Js.deepEqual(Json.decode('{"a":null}'), Json.decode("{}")))
 		T.ok(Js.deepEqual(Json.decode("[]"), {}))
 	end)
+
+	it("trims JS whitespace without cutting multibyte characters", function()
+		T.eq(Js.trim(" \u{FEFF}\u{A0}hi\u{2028}\u{2029} \n"), "hi")
+		-- 🌿 ends in byte BF and ¡ ends in A1/C2-prefixed bytes; neither is whitespace.
+		T.eq(Js.trim("🌿"), "🌿")
+		T.eq(Js.trimEnd("Herb 🌿  "), "Herb 🌿")
+		T.eq(Js.trimStart("  ¡Hola"), "¡Hola")
+		T.eq(Js.trim("\u{A0}"), "")
+		T.eq(Js.trim(""), "")
+	end)
 end

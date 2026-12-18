@@ -211,19 +211,24 @@ local function component(props: any, ctx: any): any
 	local _, viewportHeight = viewportSize(ctx)
 	local maxScrollHeight = math.max(160, math.floor(viewportHeight * 0.68))
 	local renderedChildren = ctx.renderList(props.children, ctx.scope)
-	-- Pieces the answer has named but not streamed yet: hold their place with at most two calm
-	-- placeholders (a block, then a shorter line) so the panel reads as "filling in", not empty.
-	local pending = if ctx.isStreaming then math.min(tonumber(ctx.pending) or 0, 2) else 0
-	for index = 1, pending do
-		local hint = if index == 1
-			then { kind = "block", height = 56 }
-			else { kind = "line", height = 14, width = UDim.new(0.6, 0) }
-		local placeholder = Skeleton.vnode(theme, hint :: any)
-		local placeholderProps = placeholder.props :: { [string]: any }
-		placeholder.key = "pending" .. tostring(index)
-		placeholderProps.Key = placeholder.key
-		placeholderProps.LayoutOrder = 10000 + index
-		table.insert(renderedChildren, placeholder)
+	-- While the answer streams, a calm placeholder block sits under the content so the panel
+	-- reads as "filling in"; a shorter line joins it when two or more named pieces are still
+	-- missing. Both stay mounted for the whole stream and only toggle Visible (hidden children
+	-- take no space in a list layout), so they never flicker in and out as statements land.
+	if ctx.isStreaming then
+		local pending = math.min(tonumber(ctx.pending) or 0, 2)
+		for index = 1, 2 do
+			local hint = if index == 1
+				then { kind = "block", height = 56 }
+				else { kind = "line", height = 14, width = UDim.new(0.6, 0) }
+			local placeholder = Skeleton.vnode(theme, hint :: any)
+			local placeholderProps = placeholder.props :: { [string]: any }
+			placeholder.key = "pending" .. tostring(index)
+			placeholderProps.Key = placeholder.key
+			placeholderProps.LayoutOrder = 10000 + index
+			placeholderProps.Visible = index == 1 or pending >= 2
+			table.insert(renderedChildren, placeholder)
+		end
 	end
 	local contentStack = P.stack(theme, {
 		name = "PanelContent",

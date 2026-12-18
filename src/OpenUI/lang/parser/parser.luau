@@ -148,16 +148,12 @@ local function splitLines(s: string): { string }
 	return out
 end
 
-local TRIM_SPACE = "[%s\u{FEFF}\u{A0}\u{2028}\u{2029}]"
-
 local function trimJS(s: string): string
-	local out = string.gsub(s, "^" .. TRIM_SPACE .. "+", "")
-	out = string.gsub(out, TRIM_SPACE .. "+$", "")
-	return out
+	return Js.trim(s)
 end
 
 local function trimEndJS(s: string): string
-	return (string.gsub(s, TRIM_SPACE .. "+$", ""))
+	return Js.trimEnd(s)
 end
 
 -- ─────────────────────────────────────────────────────────────────────────────

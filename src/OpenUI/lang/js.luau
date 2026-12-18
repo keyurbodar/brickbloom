@@ -285,9 +285,63 @@ end
 -- Numbers
 --------------------------------------------------------------------------------
 
-local function trim(s: string): string
-	return (string.gsub(s, "^[%s\u{FEFF}\u{A0}]+", ""):gsub("[%s\u{FEFF}\u{A0}]+$", ""))
+-- JS whitespace beyond ASCII, as whole UTF-8 sequences. A Lua character class like
+-- "[\u{A0}]" would match single bytes and eat the tail of other characters (🌿 ends in BF).
+local UNICODE_SPACES = { "\u{FEFF}", "\u{A0}", "\u{2028}", "\u{2029}" }
+
+local function trimStart(s: string): string
+	local i = 1
+	local n = #s
+	while i <= n do
+		if string.find(s, "^%s", i) ~= nil then
+			i += 1
+		else
+			local matched = false
+			for _, space in UNICODE_SPACES do
+				if string.sub(s, i, i + #space - 1) == space then
+					i += #space
+					matched = true
+					break
+				end
+			end
+			if not matched then
+				break
+			end
+		end
+	end
+	return string.sub(s, i)
 end
+
+local function trimEnd(s: string): string
+	local j = #s
+	while j >= 1 do
+		if string.find(string.sub(s, j, j), "^%s") ~= nil then
+			j -= 1
+		else
+			local matched = false
+			for _, space in UNICODE_SPACES do
+				if j - #space + 1 >= 1 and string.sub(s, j - #space + 1, j) == space then
+					j -= #space
+					matched = true
+					break
+				end
+			end
+			if not matched then
+				break
+			end
+		end
+	end
+	return string.sub(s, 1, j)
+end
+
+local function trim(s: string): string
+	return trimEnd(trimStart(s))
+end
+
+-- String.prototype.trim / trimStart / trimEnd.
+Js.trim = trim
+Js.trimStart = trimStart
+Js.trimEnd = trimEnd
 
 local function stringToNumber(s: string): number
 	local t = trim(s)
