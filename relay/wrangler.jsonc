@@ -34,7 +34,7 @@
   ],
   "vars": {
     "LLM_BASE_URL": "https://opencode.ai/zen/go/v1",
-    "LLM_MODELS": "hy4-flash,subq-savant-1.4-free,iceman-contributor-free",
+    "LLM_MODELS": "subq-savant-1.4-free,hy4-flash,iceman-contributor-free",
     "PLAYER_PER_MIN": "6",
     "SERVER_PER_MIN": "60"
   }

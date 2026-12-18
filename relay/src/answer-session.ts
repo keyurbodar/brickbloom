@@ -31,11 +31,13 @@ export interface ChatMessage {
 }
 
 export const DEFAULT_LLM_BASE_URL = "https://opencode.ai/zen/go/v1";
-// hy4-flash with reasoning off streams its first token in ~1-2s. iceman always
-// reasons (minimum effort "low") and takes ~50s before any content, so it is last.
+// subq and hy4-flash with reasoning off stream their first token in ~1-2s with
+// the full system prompt. subq leads because it is free; hy4-flash is on a
+// weekly quota. iceman always reasons (minimum effort "low") and takes ~50s
+// before any content, so it is last.
 export const DEFAULT_LLM_MODELS = [
-  "hy4-flash",
   "subq-savant-1.4-free",
+  "hy4-flash",
   "iceman-contributor-free",
 ].join(",");
 
@@ -43,6 +45,8 @@ export const DEFAULT_LLM_MODELS = [
 // reasoning is turned off wherever the model allows it.
 export const MODEL_OPTIONS: Record<string, Record<string, unknown>> = {
   "hy4-flash": { reasoning_effort: "none" },
+  // Reasoning on, its first token took 3-6s (and up to ~15s) behind the full prompt.
+  "subq-savant-1.4-free": { reasoning_effort: "none" },
 };
 
 const FIRST_BYTE_TIMEOUT_MS = 20_000;
