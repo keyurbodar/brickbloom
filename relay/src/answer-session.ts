@@ -29,11 +29,19 @@ export interface ChatMessage {
 }
 
 export const DEFAULT_LLM_BASE_URL = "https://opencode.ai/zen/go/v1";
+// hy4-flash with reasoning off streams its first token in ~1-2s. iceman always
+// reasons (minimum effort "low") and takes ~50s before any content, so it is last.
 export const DEFAULT_LLM_MODELS = [
-  "iceman-contributor-free",
-  "subq-savant-1.4-free",
   "hy4-flash",
+  "subq-savant-1.4-free",
+  "iceman-contributor-free",
 ].join(",");
+
+// Extra request fields per model. Players wait for the first statement, so
+// reasoning is turned off wherever the model allows it.
+export const MODEL_OPTIONS: Record<string, Record<string, unknown>> = {
+  "hy4-flash": { reasoning_effort: "none" },
+};
 
 const FIRST_BYTE_TIMEOUT_MS = 20_000;
 const STREAM_HEARTBEAT_MS = 15_000;
@@ -358,7 +366,7 @@ export class AnswerSession extends DurableObject<Env> {
           "x-opencode-session": sessionId,
           "User-Agent": "openui-roblox-relay/0.1",
         },
-        body: JSON.stringify({ model, messages, stream: true }),
+        body: JSON.stringify({ model, messages, stream: true, ...MODEL_OPTIONS[model] }),
         signal: controller.signal,
       });
 

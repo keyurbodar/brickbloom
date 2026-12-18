@@ -88,6 +88,17 @@ afterAll(() => {
   fetchMock.deactivate();
 });
 
+describe("generated system prompt", () => {
+  it("uses the Brickbloom library with Panel as root and ItemTile", () => {
+    expect(SYSTEM_PROMPT).toContain("Panel");
+    expect(SYSTEM_PROMPT).toContain("ItemTile");
+    expect(SYSTEM_PROMPT).toMatch(/root\s*=\s*Panel\(/);
+    expect(SYSTEM_PROMPT).toContain(
+      "Examples use the blacksmith demo's actions; use only the actions listed under 'This game'.",
+    );
+  });
+});
+
 describe("game prompt assembly", () => {
   const fullGame: GameInfo = {
     name: "Ironvale",

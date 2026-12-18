@@ -17,6 +17,8 @@ const require = createRequire(path.join(LANG_CORE, "package.json"));
 const L = require(path.join(LANG_CORE, "dist/index.cjs"));
 
 const ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions";
+// Mirrors MODEL_OPTIONS in relay/src/answer-session.ts.
+const MODEL_OPTIONS = { "hy4-flash": { reasoning_effort: "none" } };
 const MODELS = new Set(["iceman-contributor-free", "subq-savant-1.4-free", "hy4-flash"]);
 const CONCURRENCY = 4;
 const MAX_RETRIES = 2;
@@ -30,7 +32,7 @@ const ALLOWED_EXIT = () => {
 // ─── CLI ──────────────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  let model = "iceman-contributor-free";
+  let model = "hy4-flash";
   let limit = null;
   let only = null;
   for (let i = 0; i < argv.length; i++) {
@@ -95,10 +97,19 @@ function redact(message, key) {
 
 // ─── Inputs / prompt ──────────────────────────────────────────────────────────
 
-const specPath = path.join(ROOT, "relay/library.spec.json");
+// Same spec and prompt builder as the relay (relay/scripts/generate-system-prompt.mjs).
+const specPath = path.join(ROOT, "library/brickbloom.spec.json");
 const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
 const schema = spec.schema ?? spec;
-const SYSTEM_PROMPT = L.generateSystemPrompt({ library: spec });
+const { buildSystemPrompt, loadPromptOptions } = await import(
+  path.join(ROOT, "library/build-prompt.mjs")
+);
+const SYSTEM_PROMPT = buildSystemPrompt({
+  spec,
+  promptOptions: loadPromptOptions(),
+  examplesNote:
+    "Examples use the blacksmith demo's actions; use only the actions listed under 'This game'.",
+});
 const PROMPTS = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/eval/prompts.json"), "utf8"));
 const KNOWN_COMPONENTS = new Set(Object.keys(spec.components ?? {}));
 
@@ -288,6 +299,7 @@ async function runPrompt({ index, prompt, model, apiKey }) {
             { role: "user", content: prompt },
           ],
           stream: true,
+          ...(MODEL_OPTIONS[model] ?? {}),
         }),
         signal: controller.signal,
       });

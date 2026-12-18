@@ -32,7 +32,7 @@ Models are tried in order. The relay moves to the next model if the request fail
 
 ## System prompt generation
 
-`library.spec.json` is the OpenUI library spec (placeholder copied from `tests/fixtures/1.0/library.json`). `scripts/generate-system-prompt.mjs` calls `generateSystemPrompt({ library: spec })` from `@openuidev/lang-core@1.3.1` in Node at build time and writes `src/system-prompt.generated.ts`. Running `pnpm generate` (also done automatically by `dev`, `test`, `build`, and `deploy`) regenerates it, so replacing `library.spec.json` updates the prompt without pulling `@openuidev/lang-core` into Workerd.
+`scripts/generate-system-prompt.mjs` builds the prompt from `../library/brickbloom.spec.json` and `../library/prompt.md` via the shared `library/build-prompt.mjs` builder (the same one `library/validate.mjs` uses) in Node at build time and writes `src/system-prompt.generated.ts`. Game actions are not merged into the base prompt; games send them per request through the `game` field. Running `pnpm generate` (also done automatically by `dev`, `test`, `build`, and `deploy`) regenerates it, so editing the Brickbloom spec or prompt options updates the prompt without pulling `@openuidev/lang-core` into Workerd.
 
 ## Durable Object and background generation
 

@@ -6,12 +6,13 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSystemPrompt, loadPromptOptions } from "./build-prompt.mjs";
 import { mergeGameActions } from "./game-actions.mjs";
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const langCore = require(resolve(here, "../openui/packages/lang-core/dist/index.cjs"));
-const { createParser, generateSystemPrompt } = langCore;
+const { createParser } = langCore;
 
 // The examples are written for the blacksmith demo, so its actions are merged by default.
 // Pass --no-game to check the bare library (examples that use game actions will fail).
@@ -42,13 +43,6 @@ function gameNameFromPath(filePath) {
   const name = raw.replace(/\.actions\.json$/i, "").replace(/\.json$/i, "");
   if (!name) throw new Error(`Cannot derive a game name from ${filePath}`);
   return name;
-}
-
-function loadPromptOptions() {
-  const text = readFileSync(join(here, "prompt.md"), "utf8");
-  const match = text.match(/```json\s*([\s\S]*?)```/);
-  if (!match) throw new Error("library/prompt.md has no ```json PromptOptions block");
-  return JSON.parse(match[1]);
 }
 
 const { gameFile } = parseArgs(process.argv.slice(2));
@@ -102,7 +96,7 @@ if (failures > 0) {
 
 console.log(`\n${files.length}/${files.length} examples clean`);
 
-const prompt = generateSystemPrompt({ library: spec, promptOptions });
+const prompt = buildSystemPrompt({ spec, promptOptions });
 const promptPath = join(
   here,
   gameName ? `system-prompt.${gameName}.txt` : "system-prompt.txt",

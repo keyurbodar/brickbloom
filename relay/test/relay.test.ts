@@ -182,7 +182,7 @@ describe("relay", () => {
     expect(seen?.model).toBe("model-a");
     expect(seen?.stream).toBe(true);
     expect(seen?.system).toContain("openui-lang");
-    expect(seen?.system).toContain("Stack");
+    expect(seen?.system).toContain("Panel");
     expect(seen?.messages).toEqual([
       { role: "user", content: "Show me a card" },
     ]);
