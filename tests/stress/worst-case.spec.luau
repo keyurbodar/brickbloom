@@ -13,8 +13,17 @@ local fs = require("@lune/fs")
 
 local R = require("../mock/roblox")
 local globalEnv = getfenv(0)
+-- Mock globals (including game and task) for this spec only; restored by the last test so
+-- later specs see the real scheduler again.
+local savedGlobals: { [string]: any } = {}
 for key, value in R do
+	savedGlobals[key] = rawget(globalEnv, key)
 	rawset(globalEnv, key, value)
+end
+local function restoreGlobals()
+	for key in R do
+		rawset(globalEnv, key, savedGlobals[key])
+	end
 end
 
 local Js = require("../../src/OpenUI/lang/js")
@@ -1452,5 +1461,9 @@ return function(it)
 		if #fatalErrors > 0 then
 			error("unhandled Lua errors:\n" .. table.concat(fatalErrors, "\n"), 0)
 		end
+	end)
+
+	it("restores the globals it replaced", function()
+		restoreGlobals()
 	end)
 end

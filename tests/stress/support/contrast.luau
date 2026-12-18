@@ -33,9 +33,11 @@ local GLOBAL_NAMES = {
 	"spawn",
 	"delay",
 }
+local installedGlobals: { string } = {}
 for _, key in ipairs(GLOBAL_NAMES) do
 	if rawget(globalEnv, key) == nil and R[key] ~= nil then
 		rawset(globalEnv, key, R[key])
+		table.insert(installedGlobals, key)
 	end
 end
 
@@ -798,6 +800,14 @@ function Contrast.suggestColor(foreground: any, backgrounds: { any }, required: 
 			else black
 	end
 	return bestColor, bestT
+end
+
+-- Removes the mock globals this module installed, so later specs see the real environment.
+function Contrast.restoreGlobals()
+	for _, key in installedGlobals do
+		rawset(globalEnv, key, nil)
+	end
+	table.clear(installedGlobals)
 end
 
 return Contrast

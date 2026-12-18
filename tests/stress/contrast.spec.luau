@@ -931,4 +931,8 @@ return function(it)
 			end
 		end
 	end)
+
+	it("restores the globals it replaced", function()
+		Contrast.restoreGlobals()
+	end)
 end
