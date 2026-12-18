@@ -25,7 +25,7 @@ All `/v1/*` requests require `Authorization: Bearer <RELAY_SECRET>`.
 
 - `LLM_BASE_URL` defaults to `https://opencode.ai/zen/go/v1`
 - `LLM_API_KEY` is a secret (local: `.dev.vars`, deployed: `wrangler secret put LLM_API_KEY`)
-- `LLM_MODELS` defaults to `iceman-contributor-free,subq-savant-1.4-free,hy4-flash`
+- `LLM_MODELS` defaults to `hy4-flash,subq-savant-1.4-free,iceman-contributor-free` (fastest first; iceman reasons for ~50s before its first token)
 - `PLAYER_PER_MIN` defaults to `6`
 - `SERVER_PER_MIN` defaults to `60`
 
