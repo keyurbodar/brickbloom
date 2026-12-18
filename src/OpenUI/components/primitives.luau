@@ -4,6 +4,7 @@
 -- Props are semantic; all colours, fonts, sizes, radii and sounds come from the theme.
 
 local V = require("../render/vnode")
+local Icon = require("./icon")
 local Theme = require("../themes")
 
 local P = {}
@@ -99,6 +100,7 @@ type BadgeProps = {
 type IconProps = {
 	name: string?,
 	glyph: string?,
+	icon: string?,
 	size: string | number?,
 	color: Color3?,
 	zIndex: number?,
@@ -438,6 +440,19 @@ function P.icon(theme: Theme.Theme, opts: IconProps?): any
 		textSize = if type(token) == "number" then token else theme.text.xl
 	else
 		textSize = theme.text.xl
+	end
+
+	-- Interface marks (close, chevrons, check...) use the built-in vector icons so they look the
+	-- same on every device; `glyph` stays for content emoji supplied by the AI or the game.
+	if type(options.icon) == "string" then
+		local vector = Icon.vnode(options.icon, textSize, options.color or theme.color.text, {
+			name = options.name,
+			layoutOrder = options.layoutOrder,
+			zIndex = options.zIndex,
+		})
+		if vector ~= nil then
+			return vector
+		end
 	end
 
 	local iconProps: { [string]: any } = {

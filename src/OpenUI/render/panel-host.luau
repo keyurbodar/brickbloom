@@ -21,6 +21,7 @@
 -- Color3 and TweenInfo. Missing entries fall back to globals / game:GetService.
 
 local Navigation = require("./navigation")
+local Icon = require("../components/icon")
 
 local PanelHost = {}
 PanelHost.__index = PanelHost
@@ -673,9 +674,33 @@ function PanelHost._build(self: any)
 		buttonStroke.Parent = button
 	end
 
+	-- Swap the text glyph for the vector icon when the engine supports Path2D; the glyph stays
+	-- as the fallback (and in Lune tests, where Path2DControlPoint does not exist).
+	local function iconize(button: any, iconName: string)
+		local ok, icon = pcall(function()
+			return Icon.build(
+				iconName,
+				math.floor(HEADER_BUTTON * 0.5),
+				self.colors.text,
+				nil,
+				function(className)
+					return self:_instance(className)
+				end
+			)
+		end)
+		if not ok or icon == nil then
+			return
+		end
+		icon.AnchorPoint = self:_vector2(0.5, 0.5)
+		icon.Position = self:_udim2(0.5, 0, 0.5, 0)
+		icon.Parent = button
+		button.Text = ""
+	end
+
 	local backButton = self:_instance("TextButton")
 	backButton.Name = "BackButton"
 	styleButton(backButton, "‹", self.textButton)
+	iconize(backButton, "chevron_left")
 	backButton.AnchorPoint = self:_vector2(0, 0.5)
 	backButton.Position = self:_udim2(0, 0, 0.5, 0)
 	backButton.Visible = false
@@ -685,6 +710,7 @@ function PanelHost._build(self: any)
 	local forwardButton = self:_instance("TextButton")
 	forwardButton.Name = "ForwardButton"
 	styleButton(forwardButton, "›", self.textButton)
+	iconize(forwardButton, "chevron_right")
 	forwardButton.AnchorPoint = self:_vector2(0, 0.5)
 	forwardButton.Position = self:_udim2(0, HEADER_BUTTON + self.gap, 0.5, 0)
 	forwardButton.Visible = false
@@ -709,8 +735,8 @@ function PanelHost._build(self: any)
 
 	local closeButton = self:_instance("TextButton")
 	closeButton.Name = "CloseButton"
-	-- src/OpenUI/components/icon.luau does not exist yet; use the text glyph fallback.
 	styleButton(closeButton, "✕", self.textClose)
+	iconize(closeButton, "close")
 	closeButton.AnchorPoint = self:_vector2(1, 0.5)
 	closeButton.Position = self:_udim2(1, 0, 0.5, 0)
 	closeButton.Parent = header

@@ -20,19 +20,20 @@ local COMPONENT_ENUM = {
 	"mythic",
 }
 
+-- Vector icon per tone: the message's meaning, not decoration.
 local TONE_ICONS: { [string]: string } = {
-	neutral = "💡",
-	primary = "💡",
-	success = "✔",
-	warning = "⚠️",
-	danger = "✖",
-	info = "ℹ️",
-	common = "💡",
-	uncommon = "💡",
-	rare = "⭐",
-	epic = "⭐",
-	legendary = "⭐",
-	mythic = "⭐",
+	neutral = "info",
+	primary = "info",
+	info = "info",
+	success = "check",
+	warning = "warning",
+	danger = "warning",
+	common = "star",
+	uncommon = "star",
+	rare = "star",
+	epic = "star",
+	legendary = "star",
+	mythic = "star",
 }
 
 local function resolveTone(theme: any, raw: any): (string, any)
@@ -50,7 +51,7 @@ local function component(props: any, ctx: any): any
 	local text = if not Js.isNullish(props.text) then tostring(props.text) else ""
 	local title = if not Js.isNullish(props.title) then tostring(props.title) else ""
 	local toneName, tone = resolveTone(theme, props.tone)
-	local glyph = TONE_ICONS[toneName] or "💡"
+	local iconName = TONE_ICONS[toneName] or "info"
 
 	local textNodes: { any } = {}
 	if title ~= "" then
@@ -93,7 +94,7 @@ local function component(props: any, ctx: any): any
 	}, {
 		P.icon(theme, {
 			name = "CalloutIcon",
-			glyph = glyph,
+			icon = iconName,
 			size = "lg",
 			color = tone.glow or tone.fill,
 		}),

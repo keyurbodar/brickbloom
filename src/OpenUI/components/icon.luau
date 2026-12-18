@@ -6,6 +6,7 @@
 -- stays crisp at any size and takes the colour passed by the theme.
 
 local Icons = require("./icons-data")
+local V = require("../render/vnode")
 
 export type IconInstanceFactory = (className: string) -> any
 
@@ -82,6 +83,57 @@ function Icon.build(
 	end
 
 	return frame
+end
+
+export type VNodeOptions = {
+	thickness: number?,
+	layoutOrder: number?,
+	zIndex: number?,
+	name: string?,
+}
+
+-- The same icon as a VNode for components. Control points are set once on mount through
+-- Ref; the node is keyed by icon name so a different icon remounts instead of morphing.
+function Icon.vnode(name: string, sizePx: number, color: Color3, opts: VNodeOptions?): any?
+	local icon = Icons[name]
+	if icon == nil then
+		return nil
+	end
+	local options: VNodeOptions = opts or {}
+	local stroke = options.thickness or DEFAULT_THICKNESS * sizePx / GRID_SIZE
+	local paths = {}
+	for index, path in ipairs(icon) do
+		table.insert(
+			paths,
+			V.h("Path2D", {
+				Name = "Path" .. tostring(index),
+				Color3 = color,
+				Thickness = stroke,
+				Closed = path.closed,
+				ZIndex = options.zIndex,
+				Ref = function(instance: any)
+					-- Path2DControlPoint only exists in the engine; Lune tests skip geometry.
+					if (getfenv() :: any).Path2DControlPoint == nil then
+						return
+					end
+					local points: { Path2DControlPoint } = {}
+					for _, point in ipairs(path.points) do
+						table.insert(points, controlPoint(point))
+					end
+					instance:SetControlPoints(points)
+				end,
+			})
+		)
+	end
+	return V.h("Frame", {
+		Key = "icon:" .. name,
+		Name = options.name or "Icon",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(sizePx, sizePx),
+		LayoutOrder = options.layoutOrder,
+		ZIndex = options.zIndex,
+	}, paths)
 end
 
 return Icon

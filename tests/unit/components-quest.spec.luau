@@ -288,13 +288,14 @@ return function(it)
 		T.eq(doneText.props.Text, "<s>Talk to the elder</s>")
 		T.eq(doneText.props.RichText, true)
 		T.eq(doneText.props.TextColor3, theme.color.textMuted)
-		T.eq(findNamed(done, "Check").props.Text, "✔")
+		-- Done shows the vector check; open shows an empty ring of the same size.
+		T.eq(findNamed(done, "Check").children[1].class, "Path2D")
 
 		local open = Objective.component({ text = "Gather herbs" }, makeCtx())
 		local openText = findNamed(open, "Text")
 		T.eq(openText.props.Text, "Gather herbs")
 		T.eq(openText.props.RichText, false)
-		T.eq(findNamed(open, "Check").props.Text, "◻")
+		T.ok(findNamed(open, "Ring") ~= nil, "open objective shows a ring")
 		T.eq(findNamed(open, "Progress"), nil)
 	end)
 
@@ -309,7 +310,7 @@ return function(it)
 
 		local over = Objective.component({ text = "Over", progress = 9, goal = 5 }, makeCtx())
 		approx(findNamed(over, "ProgressFill").props.Size.X.Scale, 1, "clamped progress fill")
-		T.eq(findNamed(over, "Check").props.Text, "✔", "completed by progress")
+		T.eq(findNamed(over, "Check").children[1].class, "Path2D", "completed by progress")
 	end)
 
 	it("Reward builds tinted chips with icon, bold amount and optional label", function()

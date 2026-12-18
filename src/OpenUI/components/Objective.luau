@@ -54,12 +54,34 @@ local function component(props: any, ctx: any): any
 	local primaryTone = theme.tone.primary or theme.tone.success or theme.tone.neutral
 	local activeTone = if done then successTone else primaryTone
 
-	local check = P.icon(theme, {
-		name = "Check",
-		glyph = if done then "✔" else "◻",
-		size = theme.text.lg,
-		color = if done then successTone.fill else theme.color.textMuted,
-	})
+	-- Done: a check in the success tone. Open: an empty ring the same size, so text never shifts.
+	local markSize = theme.text.lg
+	local check = if done
+		then P.icon(theme, {
+			name = "Check",
+			icon = "check",
+			size = markSize,
+			color = successTone.fill,
+		})
+		else V.h("Frame", {
+			Name = "Check",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(markSize, markSize),
+		}, {
+			V.h("Frame", {
+				Name = "Ring",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.72, 0.72),
+				BackgroundTransparency = 1,
+			}, {
+				V.h("UICorner", { CornerRadius = UDim.new(1, 0) }),
+				V.h("UIStroke", {
+					Color = theme.color.textMuted,
+					Thickness = math.max(1.5, markSize / 12),
+				}),
+			}),
+		})
 
 	local textNode = P.text(theme, {
 		name = "Text",
