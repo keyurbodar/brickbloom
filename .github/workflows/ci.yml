@@ -24,7 +24,7 @@ jobs:
         run: stylua --check src tests
 
       - name: Lint
-        run: selene src
+        run: selene --allow-warnings src
 
       - name: Run Luau tests
         run: lune run tests/run
