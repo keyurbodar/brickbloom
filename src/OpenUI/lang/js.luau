@@ -131,6 +131,34 @@ end
 
 -- Object.keys: ordered when known (JSON decode / Js.ordered), else sorted for determinism.
 -- Integer-like keys come first in ascending order, as in JS.
+-- JS orders own keys that are array indices ("0", "2", not "02") first, ascending.
+local function isIndexKey(k: string): boolean
+	return (k == "0" or string.match(k, "^[1-9]%d*$") ~= nil)
+		and #k <= 10
+		and (tonumber(k) :: number) < 4294967295
+end
+
+local function integerKeysFirst(keys: { string }): { string }
+	local indices, others = {}, {}
+	for _, k in keys do
+		table.insert(if isIndexKey(k) then indices else others, k)
+	end
+	if #indices == 0 then
+		return keys
+	end
+	table.sort(indices, function(a, b)
+		return (tonumber(a) :: number) < (tonumber(b) :: number)
+	end)
+	local out = Js.array({}) :: { string }
+	for _, k in indices do
+		table.insert(out, k)
+	end
+	for _, k in others do
+		table.insert(out, k)
+	end
+	return out
+end
+
 function Js.keys(o: any): { string }
 	local out = Js.array({}) :: { string }
 	if type(o) ~= "table" or o == NULL then
@@ -162,7 +190,7 @@ function Js.keys(o: any): { string }
 	for _, k in rest do
 		table.insert(out, k)
 	end
-	return out
+	return integerKeysFirst(out)
 end
 
 -- Object.entries
@@ -178,6 +206,34 @@ function Js.entries(o: any): { { any } }
 		table.insert(out, Js.array({ k, o[k] }))
 	end
 	return out
+end
+
+-- Own keys including ones declared through Js.ordered whose value is undefined
+-- (`{ context: undefined }` in JS). Only serializers that print undefined care.
+function Js.ownKeys(o: any): { string }
+	local out = Js.keys(o)
+	local order = if type(o) == "table" then orderOf[o] else nil
+	if order == nil or Js.isArray(o) then
+		return out
+	end
+	local result = Js.array({}) :: { string }
+	local present: { [string]: boolean } = {}
+	for _, k in out do
+		present[k] = true
+	end
+	local seen: { [string]: boolean } = {}
+	for _, k in order do
+		if not seen[k] then
+			seen[k] = true
+			table.insert(result, k)
+		end
+	end
+	for _, k in out do
+		if not seen[k] then
+			table.insert(result, k)
+		end
+	end
+	return integerKeysFirst(result)
 end
 
 -- Object.fromEntries
@@ -385,24 +441,89 @@ end
 -- Template literal / `+` with a string operand.
 Js.toString = Js.String
 
--- String.prototype.localeCompare, approximated for "en": compare case-insensitively, then
--- lower case before upper case. Returns -1, 0 or 1.
-function Js.localeCompare(a: string, b: string): number
-	local la, lb = string.lower(a), string.lower(b)
-	if la ~= lb then
-		return if la < lb then -1 else 1
+-- Latin letters with diacritics -> base letter, for collation's primary level.
+local FOLD: { [number]: string } = {}
+do
+	local groups: { [string]: string } = {
+		a = "àáâãäåāăą",
+		A = "ÀÁÂÃÄÅĀĂĄ",
+		c = "çćĉċč",
+		C = "ÇĆĈĊČ",
+		d = "ďđ",
+		D = "ĎĐ",
+		e = "èéêëēĕėęě",
+		E = "ÈÉÊËĒĔĖĘĚ",
+		g = "ĝğġģ",
+		G = "ĜĞĠĢ",
+		i = "ìíîïĩīĭįı",
+		I = "ÌÍÎÏĨĪĬĮİ",
+		n = "ñńņňŉ",
+		N = "ÑŃŅŇ",
+		o = "òóôõöøōŏő",
+		O = "ÒÓÔÕÖØŌŎŐ",
+		s = "śŝşšß",
+		S = "ŚŜŞŠ",
+		u = "ùúûüũūŭůűų",
+		U = "ÙÚÛÜŨŪŬŮŰŲ",
+		y = "ýÿŷ",
+		Y = "ÝŶŸ",
+		z = "źżž",
+		Z = "ŹŻŽ",
+	}
+	for base, chars in groups do
+		for _, code in utf8.codes(chars) do
+			FOLD[code] = base
+		end
 	end
+end
+
+-- Collation keys for the three ICU levels: base letters, accents, case.
+local function collationKeys(s: string): (string, string, string)
+	local primary, accents, cases = {}, {}, {}
+	local ok = pcall(function()
+		for _, code in utf8.codes(s) do
+			local ch = utf8.char(code)
+			local base = FOLD[code]
+			table.insert(accents, if base then "1" else "0")
+			base = base or ch
+			table.insert(primary, string.lower(base))
+			-- Lower case sorts before upper case.
+			table.insert(cases, if string.lower(base) == base then "0" else "1")
+		end
+	end)
+	if not ok then
+		return string.lower(s), "", s
+	end
+	return table.concat(primary), table.concat(accents), table.concat(cases)
+end
+
+local function compareStrings(a: string, b: string): number
 	if a == b then
 		return 0
 	end
-	-- Same letters, different case: lower case sorts first.
-	for i = 1, math.min(#a, #b) do
-		local ca, cb = string.sub(a, i, i), string.sub(b, i, i)
-		if ca ~= cb then
-			return if ca > cb then -1 else 1
-		end
+	return if a < b then -1 else 1
+end
+
+-- String.prototype.localeCompare, approximated for "en" (ICU root collation) on Latin text:
+-- base letters first, then unaccented before accented, then lower case before upper case.
+-- Returns -1, 0 or 1.
+function Js.localeCompare(a: string, b: string): number
+	if a == b then
+		return 0
 	end
-	return if #a < #b then -1 else 1
+	local pa, aa, ca = collationKeys(a)
+	local pb, ab, cb = collationKeys(b)
+	local r = compareStrings(pa, pb)
+	if r == 0 then
+		r = compareStrings(aa, ab)
+	end
+	if r == 0 then
+		r = compareStrings(ca, cb)
+	end
+	if r == 0 then
+		r = compareStrings(a, b)
+	end
+	return r
 end
 
 --------------------------------------------------------------------------------

@@ -572,12 +572,9 @@ Js.set(toAssistantAction, "step", function(args: any): any
 		type = ACTION_STEPS.ToAssistant,
 		message = Js.String(Js.coalesce(message, "")),
 	})
-	local keys = { "type", "message" }
-	if context ~= nil then
-		result.context = context
-		table.insert(keys, "context")
-	end
-	return Js.ordered(result, keys)
+	result.context = context
+	-- `context: undefined` stays an own key, as in TS (the serializer prints it).
+	return Js.ordered(result, { "type", "message", "context" })
 end)
 
 local openUrlAction = Functions.defineAction({

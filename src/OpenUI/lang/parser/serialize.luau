@@ -221,10 +221,8 @@ serializeValue = function(value: any, paramMap: any, collector: StatementCollect
 	-- Plain object
 	if t == "table" then
 		local entries: { string } = {}
-		for _, entry in Js.entries(value) do
-			local key = entry[1]
-			local v = entry[2]
-			table.insert(entries, key .. ": " .. serializeValue(v, paramMap, collector))
+		for _, key in Js.ownKeys(value) do
+			table.insert(entries, key .. ": " .. serializeValue(value[key], paramMap, collector))
 		end
 		return "{" .. table.concat(entries, ", ") .. "}"
 	end

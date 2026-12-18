@@ -53,11 +53,11 @@ local function evaluatePropValue(
 	if Ast.isASTNode(value) then
 		-- StateRef on reactive prop → ReactiveAssign marker
 		if value.k == "StateRef" and isReactiveProp(reactiveSchema) then
-			return {
+			return Js.ordered({
 				__reactive = "assign",
 				target = value.n,
-				expr = { k = "StateRef", n = "$value" },
-			}
+				expr = Js.ordered({ k = "StateRef", n = "$value" }, { "k", "n" }),
+			}, { "__reactive", "target", "expr" })
 		end
 		local result = Evaluator.evaluate(value, context, schemaCtx)
 		-- ElementNode result (from ternary/Comp) → recurse into its props
