@@ -1,5 +1,6 @@
 --!strict
--- Clean: a crisp, modern slate game UI with Builder Sans and a bright blue accent.
+-- Clean: the light theme. Off-white paper, near-black ink and one confident blue
+-- accent, for bright casual games where a dark panel would feel heavy.
 
 local Util = require("./util")
 local rgb = Util.rgb
@@ -17,25 +18,25 @@ return {
 	radius = { sm = 8, md = 14, lg = 18, pill = 999 },
 	stroke = { thin = 2, thick = 4 },
 	color = {
-		backdrop = rgb(0, 0, 0),
-		surface = rgb(27, 31, 42),
-		surfaceAlt = rgb(37, 43, 58),
-		surfaceSunken = rgb(18, 22, 32),
-		border = rgb(15, 18, 27),
-		shadow = rgb(0, 0, 0),
-		text = rgb(255, 255, 255),
-		textMuted = rgb(184, 192, 212),
-		textOnAccent = rgb(8, 17, 31),
+		backdrop = rgb(12, 15, 22),
+		surface = rgb(250, 250, 247),
+		surfaceAlt = rgb(240, 241, 237),
+		surfaceSunken = rgb(228, 230, 225),
+		border = rgb(196, 201, 194),
+		shadow = rgb(20, 24, 33),
+		text = rgb(17, 20, 27),
+		textMuted = rgb(78, 85, 98),
+		textOnAccent = rgb(255, 255, 255),
 	},
 	gradient = {
-		surface = Util.sheen(rgb(255, 255, 255), rgb(205, 212, 226)),
-		button = Util.sheen(rgb(255, 255, 255), rgb(220, 226, 240)),
+		surface = Util.sheen(rgb(255, 255, 255), rgb(238, 240, 244)),
+		button = Util.sheen(rgb(255, 255, 255), rgb(226, 232, 245)),
 	},
 	tone = {
 		neutral = {
-			fill = rgb(58, 66, 86),
-			text = rgb(255, 255, 255),
-			stroke = rgb(36, 42, 56),
+			fill = rgb(226, 229, 234),
+			text = rgb(30, 35, 45),
+			stroke = rgb(188, 194, 204),
 		},
 		primary = {
 			fill = rgb(37, 99, 235),

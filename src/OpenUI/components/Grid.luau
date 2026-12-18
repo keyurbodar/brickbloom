@@ -106,13 +106,22 @@ local function component(props: any, ctx: any): any
 	local usableWidth = math.max(120, width - theme.space.lg * 2)
 	local cellHeight = math.clamp(math.floor(usableWidth / columns * 0.8), 96, 168)
 	-- ItemTiles need their full height or the Buy button falls out of the cell.
+	-- Tiles without a Buy button or Owned badge (an inventory) drop that row.
 	if type(props.children) == "table" then
+		-- The tallest footer in the grid sets every cell, so rows line up.
+		local tiles, footer = false, false :: string | boolean
 		for _, child in props.children do
 			if type(child) == "table" and child.typeName == "ItemTile" then
-				local touch = ctx.platform ~= nil and ctx.platform.touch == true
-				cellHeight = math.max(cellHeight, ItemTile.heightFor(theme, touch))
-				break
+				tiles = true
+				local own = ItemTile.footerOf(child.props)
+				if own == "button" or (own == "badge" and footer ~= "button") then
+					footer = own
+				end
 			end
+		end
+		if tiles then
+			local touch = ctx.platform ~= nil and ctx.platform.touch == true
+			cellHeight = math.max(cellHeight, ItemTile.heightFor(theme, touch, footer))
 		end
 	end
 	-- Children fill fixed grid cells; tiles use this to pin their button to the bottom.

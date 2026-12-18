@@ -66,13 +66,33 @@ end
 -- Fixed tile height, so every tile in a shop row lines up: icon, rarity badge,
 -- a two-line name, the price row and the Buy button, with the button pinned to
 -- the bottom when a name is short.
-local function heightFor(theme: any, touch: boolean): number
+-- footer: "button" (Buy), "badge" (Owned) or false (nothing below the price).
+local function heightFor(theme: any, touch: boolean, footer: (string | boolean)?): number
 	local badge = theme.text.sm + theme.space.sm * 2
 	local name = lineHeight(theme.text.md) * NAME_LINES
 	local price = lineHeight(theme.text.md)
-	local button = if touch then 48 else 44
-	local gaps = theme.space.sm * 4
-	return theme.space.md * 2 + iconSide(theme, touch) + badge + name + price + button + gaps
+	local gaps = theme.space.sm * 3
+	local height = theme.space.md * 2 + iconSide(theme, touch) + badge + name + price + gaps
+	if footer == "badge" then
+		height += badge + theme.space.sm
+	elseif footer ~= false then
+		height += (if touch then 48 else 44) + theme.space.sm
+	end
+	return height
+end
+
+-- What sits under a tile's price: a Buy button, an Owned badge, or nothing.
+local function footerOf(props: any): string | false
+	if type(props) ~= "table" then
+		return "button"
+	end
+	if props.owned == true then
+		return "badge"
+	end
+	if not Js.isNullish(props.action) or not Js.isNullish(props.price) then
+		return "button"
+	end
+	return false
 end
 
 local function buildIconSlot(theme: any, props: any, tone: any, touch: boolean): any
@@ -357,6 +377,7 @@ end
 
 return {
 	heightFor = heightFor,
+	footerOf = footerOf,
 	name = "ItemTile",
 	description = "Shop or inventory item tile with name, price, rarity colour, icon or image, and buy action.",
 	props = {

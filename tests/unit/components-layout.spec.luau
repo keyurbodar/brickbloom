@@ -43,6 +43,7 @@ local Title = require("../../src/OpenUI/components/Title")
 local Tag = require("../../src/OpenUI/components/Tag")
 local Callout = require("../../src/OpenUI/components/Callout")
 local Metric = require("../../src/OpenUI/components/Metric")
+local P = require("../../src/OpenUI/components/primitives")
 
 local function element(typeName: string, props: any?): any
 	return { type = "element", typeName = typeName, props = props or {} }
@@ -221,7 +222,8 @@ return function(it)
 		local icon = findHost(v, "TextLabel", "PanelIcon")
 		T.ok(icon ~= nil)
 		T.eq(icon.props.Text, "⚔️")
-		T.eq(icon.props.TextColor3, Theme.tone.legendary.glow or Theme.tone.legendary.fill)
+		-- Tone glow, darkened when needed so it reads on the panel surface.
+		T.eq(icon.props.TextColor3, P.ink(Theme, Theme.tone.legendary, nil, true))
 
 		local accent = findHost(v, "Frame", "AccentBar")
 		T.ok(accent ~= nil)
@@ -499,7 +501,15 @@ return function(it)
 		local icon = findHost(v, "Frame", "CalloutIcon")
 		T.ok(icon ~= nil and #icon.children > 0)
 		T.eq(icon.children[1].class, "Path2D")
-		T.eq(icon.children[1].props.Color3, Theme.tone.warning.glow or Theme.tone.warning.fill)
+		T.eq(
+			icon.children[1].props.Color3,
+			P.ink(
+				Theme,
+				Theme.tone.warning,
+				Contrast.over(Theme.tone.warning.fill, 0.18, Theme.color.surface),
+				true
+			)
+		)
 		T.eq(findHost(v, "UIListLayout").props.FillDirection, Enum.FillDirection.Horizontal)
 
 		local defaultTone = Callout.component({ text = "Just a tip" }, ctx)
@@ -516,7 +526,7 @@ return function(it)
 		T.eq(value.props.Text, "1250")
 		T.eq(value.props.FontFace, Theme.font.display)
 		T.eq(value.props.TextSize, Theme.text.xxl)
-		T.eq(value.props.TextColor3, Theme.tone.coins.glow or Theme.tone.coins.fill)
+		T.eq(value.props.TextColor3, P.ink(Theme, Theme.tone.coins, Theme.color.surfaceAlt, true))
 		local label = findHost(v, "TextLabel", "MetricLabel")
 		T.ok(label ~= nil)
 		T.eq(label.props.Text, "Coins")
