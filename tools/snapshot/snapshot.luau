@@ -1,8 +1,9 @@
 --!strict
 -- Render an OpenUI Lang program through the real Session + Reconciler under Lune.
 --
---   lune run tools/snapshot/snapshot -- <file.oui> --library <module path>
---     [--theme fantasy|scifi|cartoon|clean] [--viewport 1280x720] [--frames N] --out <dir>
+--   lune run tools/snapshot/snapshot -- <file.oui> [--library real|<module path>]
+--     [--host panel|full] [--device desktop|phone|tablet] [--theme fantasy|scifi|cartoon|clean]
+--     [--viewport 1280x720] [--frames N] --out <dir>
 --
 -- Loads tests/mock/roblox.luau, installs its environment as the module globals so the
 -- components, themes and renderer resolve Instance/Enum/Color3/game to the mock, drives
@@ -36,10 +37,19 @@ local function parseViewport(text: string): (number, number)
 	return tonumber(w) :: number, tonumber(h) :: number
 end
 
+local DEVICES: { [string]: { number } } = {
+	desktop = { 1280, 720 },
+	phone = { 390, 844 },
+	tablet = { 1024, 768 },
+}
+
 local function parseArgs(args: { string }): any
 	local opts: any = {
 		theme = "clean",
-		viewport = { 1280, 720 },
+		library = "real",
+		host = "panel",
+		device = "desktop",
+		viewport = nil,
 		frames = nil,
 	}
 	local i = 1
@@ -60,6 +70,16 @@ local function parseArgs(args: { string }): any
 			opts.library = takeValue(a)
 		elseif string.sub(a, 1, 10) == "--library=" then
 			opts.library = string.sub(a, 11)
+			i += 1
+		elseif a == "--host" then
+			opts.host = takeValue(a)
+		elseif string.sub(a, 1, 7) == "--host=" then
+			opts.host = string.sub(a, 8)
+			i += 1
+		elseif a == "--device" then
+			opts.device = takeValue(a)
+		elseif string.sub(a, 1, 9) == "--device=" then
+			opts.device = string.sub(a, 10)
 			i += 1
 		elseif a == "--theme" then
 			opts.theme = takeValue(a)
@@ -100,11 +120,18 @@ local function parseArgs(args: { string }): any
 	if opts.input == nil then
 		error("missing <file.oui>", 0)
 	end
-	if opts.library == nil then
-		error("missing --library <module path>", 0)
-	end
 	if opts.out == nil then
 		error("missing --out <dir>", 0)
+	end
+	if opts.host ~= "panel" and opts.host ~= "full" then
+		error("--host must be panel or full, got: " .. tostring(opts.host), 0)
+	end
+	local preset = DEVICES[opts.device]
+	if preset == nil then
+		error("--device must be desktop, phone or tablet, got: " .. tostring(opts.device), 0)
+	end
+	if opts.viewport == nil then
+		opts.viewport = { preset[1], preset[2] }
 	end
 	if opts.frames ~= nil and (opts.frames < 1 or opts.frames % 1 ~= 0) then
 		error("--frames must be a positive integer", 0)
@@ -483,12 +510,226 @@ local function takeSnapshot(screenGui: any, viewport: { number }, outPath: strin
 end
 
 -- ---------------------------------------------------------------------------
+-- Component library loading
+-- ---------------------------------------------------------------------------
+
+local EXCLUDED_COMPONENT_MODULES: { [string]: boolean } = {
+	primitives = true,
+	icon = true,
+	["icons-data"] = true,
+	markdown = true,
+	["chart-geometry"] = true,
+	["item-preview"] = true,
+	init = true,
+}
+
+local function isValidLibrary(library: any): boolean
+	return type(library) == "table"
+		and library.components ~= nil
+		and type(library.toJSONSchema) == "function"
+end
+
+local function buildLibraryFromModules(): any
+	local Library = require("../../src/OpenUI/lang/library")
+	local componentsDir = normalizePath(cwd .. "/src/OpenUI/components")
+	local moduleNames: { string } = {}
+	for _, fileName in ipairs(fs.readDir(componentsDir)) do
+		if string.sub(fileName, -5) == ".luau" then
+			local base = string.sub(fileName, 1, -6)
+			if not EXCLUDED_COMPONENT_MODULES[base] then
+				table.insert(moduleNames, base)
+			end
+		end
+	end
+	table.sort(moduleNames)
+	local defs: { any } = {}
+	for _, base in ipairs(moduleNames) do
+		local modPath = resolveRequirePath("src/OpenUI/components/" .. base)
+		local okMod, mod = pcall(require, modPath)
+		if not okMod then
+			error("failed to load component module " .. base .. ": " .. tostring(mod), 0)
+		end
+		if type(mod) ~= "table" or type(mod.component) ~= "function" then
+			error("component module " .. base .. " does not return { name, description, props, component }", 0)
+		end
+		table.insert(
+			defs,
+			Library.defineComponent({
+				name = mod.name,
+				description = mod.description,
+				props = Library.props(mod.props),
+				component = mod.component,
+			})
+		)
+	end
+	local library = Library.createLibrary({
+		components = defs,
+		root = "Panel",
+	})
+	print(
+		string.format(
+			"[snapshot] note: components/init unavailable; built library from %d modules without actions",
+			#defs
+		)
+	)
+	return library
+end
+
+local function loadRealLibrary(): any
+	local okComponents, Components = pcall(require, resolveRequirePath("src/OpenUI/components"))
+	if not okComponents or type(Components) ~= "table" then
+		print("[snapshot] note: components/init failed to load (" .. tostring(Components) .. ")")
+		return buildLibraryFromModules()
+	end
+	if type(Components.create) == "function" then
+		local actions: any = nil
+		local actionsPath = normalizePath(cwd .. "/library/games/blacksmith.actions.json")
+		if fs.isFile(actionsPath) then
+			local okDecode, decoded = pcall(serde.decode, "json", fs.readFile(actionsPath))
+			if okDecode and type(decoded) == "table" then
+				actions = decoded
+			else
+				print("[snapshot] warning: could not parse blacksmith actions: " .. tostring(decoded))
+			end
+		end
+		local okCreate, library = pcall(Components.create, { actions = actions })
+		if okCreate and isValidLibrary(library) then
+			return library
+		end
+		print("[snapshot] warning: Components.create failed (" .. tostring(library) .. "); trying Components.library")
+	end
+	if isValidLibrary(Components.library) then
+		print("[snapshot] note: using Components.library without game actions")
+		return Components.library
+	end
+	print("[snapshot] note: components/init does not expose a usable library")
+	return buildLibraryFromModules()
+end
+
+-- ---------------------------------------------------------------------------
+-- Text width metrics hook (browser-measured per-font advance ratios)
+-- ---------------------------------------------------------------------------
+
+local function installFontMetricsHook()
+	local metricsPath = scriptDir .. "/font-metrics.json"
+	if not fs.isFile(metricsPath) then
+		print("[snapshot] note: tools/snapshot/font-metrics.json missing; using default text width formula")
+		return
+	end
+	local okDecode, decoded = pcall(serde.decode, "json", fs.readFile(metricsPath))
+	if
+		not okDecode
+		or type(decoded) ~= "table"
+		or type(decoded.fonts) ~= "table"
+	then
+		print("[snapshot] warning: could not parse font-metrics.json; using default text width formula")
+		return
+	end
+	if type(R.Mock.setTextWidthHook) ~= "function" then
+		print("[snapshot] note: mock has no text width hook; using default formula")
+		return
+	end
+	local fonts: any = decoded.fonts
+
+	local function weightNumber(weight: any): number
+		if type(weight) == "number" then
+			return weight
+		end
+		if typeof(weight) == "EnumItem" then
+			return WEIGHT_BY_NAME[weight.Name] or 400
+		end
+		return 400
+	end
+
+	local function fontKey(font: any): string?
+		if font == nil then
+			return nil
+		end
+		local okFamily, family = pcall(function()
+			return font.Family
+		end)
+		if not okFamily or type(family) ~= "string" then
+			return nil
+		end
+		local base = string.match(family, "([^/\\]+)$") or family
+		base = string.gsub(base, "%.json$", "")
+		local okWeight, weight = pcall(function()
+			return font.Weight
+		end)
+		return string.lower(base) .. "|" .. tostring(weightNumber(if okWeight then weight else nil))
+	end
+
+	local fallback = fonts["_fallback"] or {
+		upper = 0.57,
+		lower = 0.48,
+		digits = 0.5,
+		space = 0.2,
+		other = 0.44,
+		emoji = 1.1,
+	}
+	local resolved: { [string]: any } = {}
+	local function metricsFor(font: any): any
+		local key = fontKey(font)
+		if key ~= nil then
+			local cached = resolved[key]
+			if cached ~= nil then
+				return cached
+			end
+			local entry = fonts[key] or fallback
+			resolved[key] = entry
+			return entry
+		end
+		return fallback
+	end
+
+	local function measureLine(text: string, size: number, font: any): number
+		local metrics = metricsFor(font)
+		local total = 0
+		local i = 1
+		local n = #text
+		while i <= n do
+			local b = string.byte(text, i) :: number
+			local len = 1
+			if b >= 240 then
+				len = 4
+			elseif b >= 224 then
+				len = 3
+			elseif b >= 192 then
+				len = 2
+			end
+			local ratio: number
+			if len == 1 then
+				if b >= 65 and b <= 90 then
+					ratio = tonumber(metrics.upper) or 0.57
+				elseif b >= 97 and b <= 122 then
+					ratio = tonumber(metrics.lower) or 0.48
+				elseif b >= 48 and b <= 57 then
+					ratio = tonumber(metrics.digits) or 0.5
+				elseif b == 32 then
+					ratio = tonumber(metrics.space) or 0.2
+				else
+					ratio = tonumber(metrics.other) or 0.44
+				end
+			else
+				ratio = tonumber(metrics.emoji) or tonumber(metrics.other) or 1.1
+			end
+			total += size * ratio
+			i += len
+		end
+		return total
+	end
+
+	R.Mock.setTextWidthHook(measureLine)
+end
+
+-- ---------------------------------------------------------------------------
 -- Main
 -- ---------------------------------------------------------------------------
 
 local USAGE = [[
-Usage: lune run tools/snapshot/snapshot -- <file.oui> --library <module path>
-  [--theme fantasy|scifi|cartoon|clean] [--viewport 1280x720] [--frames N] --out <dir>
+Usage: lune run tools/snapshot/snapshot -- <file.oui> [--library real|<module path>]
+  [--host panel|full] [--device desktop|phone|tablet] [--theme fantasy|scifi|cartoon|clean]
+  [--viewport 1280x720] [--frames N] --out <dir>
 ]]
 
 local function main()
@@ -504,39 +745,138 @@ local function main()
 	end
 
 	local program = fs.readFile(opts.input)
-	local requirePath = resolveRequirePath(opts.library)
-	local okLib, library = pcall(require, requirePath)
-	if not okLib then
-		error("failed to load library " .. tostring(opts.library) .. " (" .. requirePath .. "): " .. tostring(library), 0)
+	local library: any
+	if opts.library == "real" then
+		library = loadRealLibrary()
+	else
+		local requirePath = resolveRequirePath(opts.library)
+		local okLib, loaded = pcall(require, requirePath)
+		if not okLib then
+			error("failed to load library " .. tostring(opts.library) .. " (" .. requirePath .. "): " .. tostring(loaded), 0)
+		end
+		if not isValidLibrary(loaded) then
+			error(
+				"library module " .. tostring(opts.library) .. " must return a Library.createLibrary result",
+				0
+			)
+		end
+		library = loaded
 	end
-	if type(library) ~= "table" or library.components == nil or type(library.toJSONSchema) ~= "function" then
-		error(
-			"library module " .. tostring(opts.library) .. " must return a Library.createLibrary result",
-			0
-		)
+
+	installFontMetricsHook()
+	if type(R.Mock.setLayoutOptions) == "function" then
+		R.Mock.setLayoutOptions({ flexItems = true, cacheSizes = true })
 	end
 
 	local vw, vh = opts.viewport[1], opts.viewport[2]
+	local touch = opts.device == "phone"
 	local outDir = normalizePath(opts.out)
 	ensureDir(outDir)
 
-	local screenGui = R.Instance.new("ScreenGui")
-	screenGui.Name = "OpenUI"
-	local okPlayerGui, playerGui = pcall(function()
-		return R.Players.LocalPlayer:FindFirstChild("PlayerGui")
-	end)
-	if okPlayerGui and playerGui ~= nil then
-		screenGui.Parent = playerGui
+	local function attachScreenGui(screenGui: any)
+		local okPlayerGui, playerGui = pcall(function()
+			return R.Players.LocalPlayer:FindFirstChild("PlayerGui")
+		end)
+		if okPlayerGui and playerGui ~= nil then
+			screenGui.Parent = playerGui
+		end
+	end
+
+	local panelHost: any = nil
+	local snapshotRoot: any
+	local sessionParent: any
+	if opts.host == "panel" then
+		local PanelHost = require("../../src/OpenUI/render/panel-host")
+		-- PanelHost reads its viewport from camera.ViewportSize; a plain camera handle is
+		-- enough for layout (no engine camera instance needed under Lune).
+		local camera = { ViewportSize = R.Vector2.new(vw, vh) }
+		-- Plain service stubs keep PanelHost/Navigation off engine-only properties that
+		-- Lune's mock proxies cannot read (e.g. UserInputService.PreferredInput).
+		local userInputService: any = {
+			PreferredInput = nil,
+			GamepadEnabled = false,
+			TouchEnabled = touch,
+			MouseEnabled = not touch,
+			KeyboardEnabled = true,
+			GetPropertyChangedSignal = function(_self: any, _prop: string): any
+				return nil
+			end,
+			LastInputTypeChanged = {
+				Connect = function(_self: any, _fn: any): any
+					return {
+						Connected = true,
+						Disconnect = function() end,
+					}
+				end,
+			},
+		}
+		local guiService: any = {
+			SelectedObject = nil,
+			ReducedMotionEnabled = false,
+			GetGuiInset = function(_self: any): any
+				return R.Vector2.new(0, 0), R.Vector2.new(0, 0)
+			end,
+		}
+		local services: any = {
+			Instance = R.Instance,
+			Enum = R.Enum,
+			Color3 = R.Color3,
+			UDim = R.UDim,
+			UDim2 = R.UDim2,
+			Vector2 = R.Vector2,
+			TweenInfo = R.TweenInfo,
+			TweenService = R.TweenService,
+			Players = R.Players,
+			GuiService = guiService,
+			UserInputService = userInputService,
+			ContextActionService = {},
+			Workspace = R.Workspace,
+			Camera = camera,
+			task = R.task,
+		}
+		panelHost = PanelHost.new({
+			host = services,
+			theme = theme,
+			platform = if touch then { touch = true } else { mouse = true },
+		})
+		snapshotRoot = panelHost.screenGui
+		sessionParent = panelHost:open("snapshot")
+	else
+		local screenGui = R.Instance.new("ScreenGui")
+		screenGui.Name = "OpenUI"
+		attachScreenGui(screenGui)
+		snapshotRoot = screenGui
+		sessionParent = screenGui
+	end
+
+	local deferredQueue: { () -> () } = {}
+	local flushingDeferred = false
+	local function flushDeferred()
+		if flushingDeferred then
+			return
+		end
+		flushingDeferred = true
+		local iterations = 0
+		while #deferredQueue > 0 and iterations < 10000 do
+			iterations += 1
+			local batch = deferredQueue
+			deferredQueue = {}
+			for _, fn in ipairs(batch) do
+				fn()
+			end
+		end
+		flushingDeferred = false
 	end
 
 	local streamErrors: { string } = {}
+	local finalErrors: { string } = {}
 	local session = Session.new({
-		parent = screenGui,
+		parent = sessionParent,
 		library = library,
 		theme = theme,
 		platform = {
 			viewport = R.Vector2.new(vw, vh),
-			touch = false,
+			touch = touch,
 			gamepad = false,
 		},
 		callbacks = {
@@ -545,19 +885,29 @@ local function main()
 					for _, err in ipairs(errors) do
 						local message = if type(err) == "table" and err.message ~= nil then tostring(err.message) else tostring(err)
 						table.insert(streamErrors, message)
+						table.insert(finalErrors, message)
 					end
+				else
+					table.insert(streamErrors, tostring(errors))
+					table.insert(finalErrors, tostring(errors))
 				end
 			end,
 		},
 		host = {
 			Instance = R.Instance,
 			TweenService = R.TweenService,
-			-- Invalidate/render synchronously so each chunk produces its own frame.
+			-- Queue deferred renders and flush after each chunk (like the engine's
+			-- next-frame defer: never re-enter render from inside render).
 			defer = function(fn: () -> ())
-				fn()
+				table.insert(deferredQueue, fn)
 			end,
 		},
 	})
+	if panelHost ~= nil then
+		panelHost:track("snapshot", function()
+			session:destroy()
+		end)
+	end
 
 	local function fileFor(name: string): string
 		return outDir .. "/" .. name
@@ -565,31 +915,53 @@ local function main()
 
 	local frameCount = opts.frames
 	if frameCount ~= nil then
+		if panelHost ~= nil then
+			panelHost:setStreaming("snapshot", true)
+		end
 		local length = #program
 		for i = 1, frameCount do
 			local startIndex = math.floor((i - 1) * length / frameCount) + 1
 			local endIndex = math.floor(i * length / frameCount)
 			local chunk = string.sub(program, startIndex, endIndex)
 			session:append(chunk)
+			flushDeferred()
 			-- Flush any task.defer microtasks queued by the runtime.
 			R.task.wait(0)
+			flushDeferred()
 			local name = string.format("frame-%03d.json", i)
-			takeSnapshot(screenGui, opts.viewport, fileFor(name))
+			takeSnapshot(snapshotRoot, opts.viewport, fileFor(name))
 		end
 	else
 		session:append(program)
+		flushDeferred()
 		R.task.wait(0)
+		flushDeferred()
 	end
 
+	if panelHost ~= nil then
+		panelHost:setStreaming("snapshot", false)
+	end
+	finalErrors = {}
 	session:finish()
+	flushDeferred()
 	R.task.wait(0)
-	takeSnapshot(screenGui, opts.viewport, fileFor("final.json"))
+	flushDeferred()
+	takeSnapshot(snapshotRoot, opts.viewport, fileFor("final.json"))
 
 	if #streamErrors > 0 then
 		print(string.format("[snapshot] %d stream error(s) reported; final render errors are expected to clear", #streamErrors))
 	end
+	if #finalErrors > 0 then
+		print(string.format("[snapshot] %d final render error(s):", #finalErrors))
+		for _, message in ipairs(finalErrors) do
+			print("[snapshot] error: " .. message)
+		end
+	end
 	print(string.format("[snapshot] wrote %s/final.json%s", outDir, if frameCount then string.format(" and %d frame(s)", frameCount) else ""))
 	session:destroy()
+	if panelHost ~= nil then
+		panelHost:destroy()
+	end
 end
 
 main()

@@ -1,0 +1,160 @@
+{
+  "source": "tools/snapshot/measure-fonts.mjs",
+  "units": "average advance width / font size",
+  "fonts": {
+    "fredokaone|700": {
+      "family": "Fredoka",
+      "rawFamily": "FredokaOne",
+      "weight": 700,
+      "upper": 0.64308,
+      "lower": 0.51115,
+      "digits": 0.523,
+      "space": 0.24,
+      "other": 0.44032,
+      "emoji": 1.13715
+    },
+    "nunito|600": {
+      "family": "Source Sans 3",
+      "rawFamily": "Nunito",
+      "weight": 600,
+      "upper": 0.58115,
+      "lower": 0.48769,
+      "digits": 0.51,
+      "space": 0.2,
+      "other": 0.43258,
+      "emoji": 1.13715
+    },
+    "buildermono|700": {
+      "family": "Source Sans 3",
+      "rawFamily": "BuilderMono",
+      "weight": 700,
+      "upper": 0.59423,
+      "lower": 0.50385,
+      "digits": 0.53,
+      "space": 0.2,
+      "other": 0.45194,
+      "emoji": 1.13715
+    },
+    "buildersans|900": {
+      "family": "Inter",
+      "rawFamily": "BuilderSans",
+      "weight": 900,
+      "upper": 0.71885,
+      "lower": 0.58731,
+      "digits": 0.643,
+      "space": 0.2,
+      "other": 0.54839,
+      "emoji": 1.13715
+    },
+    "gothamssm|700": {
+      "family": "Montserrat",
+      "rawFamily": "GothamSSm",
+      "weight": 700,
+      "upper": 0.73231,
+      "lower": 0.60115,
+      "digits": 0.608,
+      "space": 0.28,
+      "other": 0.49,
+      "emoji": 1.13715
+    },
+    "buildersans|500": {
+      "family": "Inter",
+      "rawFamily": "BuilderSans",
+      "weight": 500,
+      "upper": 0.68808,
+      "lower": 0.54462,
+      "digits": 0.603,
+      "space": 0.27,
+      "other": 0.50258,
+      "emoji": 1.13715
+    },
+    "robotomono|400": {
+      "family": "Roboto Mono",
+      "rawFamily": "RobotoMono",
+      "weight": 400,
+      "upper": 0.6,
+      "lower": 0.6,
+      "digits": 0.6,
+      "space": 0.6,
+      "other": 0.6,
+      "emoji": 1.13715
+    },
+    "merriweather|900": {
+      "family": "Merriweather",
+      "rawFamily": "Merriweather",
+      "weight": 900,
+      "upper": 0.72077,
+      "lower": 0.58231,
+      "digits": 0.573,
+      "space": 0.24,
+      "other": 0.52323,
+      "emoji": 1.13715
+    },
+    "merriweather|700": {
+      "family": "Merriweather",
+      "rawFamily": "Merriweather",
+      "weight": 700,
+      "upper": 0.71038,
+      "lower": 0.57538,
+      "digits": 0.567,
+      "space": 0.24,
+      "other": 0.51581,
+      "emoji": 1.13715
+    },
+    "merriweather|400": {
+      "family": "Merriweather",
+      "rawFamily": "Merriweather",
+      "weight": 400,
+      "upper": 0.69308,
+      "lower": 0.55808,
+      "digits": 0.551,
+      "space": 0.24,
+      "other": 0.50323,
+      "emoji": 1.13715
+    },
+    "michroma|400": {
+      "family": "Source Sans 3",
+      "rawFamily": "Michroma",
+      "weight": 400,
+      "upper": 0.56731,
+      "lower": 0.47385,
+      "digits": 0.5,
+      "space": 0.2,
+      "other": 0.41419,
+      "emoji": 1.13715
+    },
+    "titilliumweb|700": {
+      "family": "Source Sans 3",
+      "rawFamily": "TitilliumWeb",
+      "weight": 700,
+      "upper": 0.59423,
+      "lower": 0.50385,
+      "digits": 0.53,
+      "space": 0.2,
+      "other": 0.45194,
+      "emoji": 1.13715
+    },
+    "titilliumweb|400": {
+      "family": "Source Sans 3",
+      "rawFamily": "TitilliumWeb",
+      "weight": 400,
+      "upper": 0.56731,
+      "lower": 0.47385,
+      "digits": 0.5,
+      "space": 0.2,
+      "other": 0.41419,
+      "emoji": 1.13715
+    },
+    "_fallback": {
+      "family": "Source Sans 3",
+      "rawFamily": "SourceSansPro",
+      "weight": 400,
+      "upper": 0.56731,
+      "lower": 0.47385,
+      "digits": 0.5,
+      "space": 0.2,
+      "other": 0.41419,
+      "emoji": 1.13715
+    }
+  }
+}
